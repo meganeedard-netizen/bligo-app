@@ -869,8 +869,11 @@
             <input id="add-inscrit-name" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
             <label class="text-xs font-semibold text-ink/60 block mb-1">E-mail</label>
             <input id="add-inscrit-email" type="email" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Date de naissance</label>
+            <input id="add-inscrit-birth" type="date" onchange="toggleAddInscritParental()" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
             <label class="text-xs font-semibold text-ink/60 block mb-1">Mot de passe temporaire</label>
-            <input id="add-inscrit-password" type="text" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2" placeholder="8 caractères minimum">
+            <input id="add-inscrit-password" type="text" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-1" placeholder="Vide = date de naissance (JJMMAAAA)">
+            <p class="text-[10.5px] text-ink/45 mb-2">Laissé vide, le mot de passe est la date de naissance, à changer à la première connexion (appli ou ordinateur de la médiathèque).</p>
             <label class="text-xs font-semibold text-ink/60 block mb-1">Catégorie tarifaire</label>
             <select id="add-inscrit-tariff" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-3 bg-white">
               <option value="" selected disabled>Choisir…</option>
@@ -896,6 +899,11 @@
                   <option value="non">Non</option>
                 </select>
               </div>
+            </div>
+            <div class="space-y-1.5 mb-3 text-xs text-ink/70">
+              <label class="flex items-center gap-2"><input type="checkbox" id="add-inscrit-charte" class="accent-[#F7901E]"> Charte informatique signée</label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="add-inscrit-reglement" class="accent-[#F7901E]"> Règlement intérieur accepté</label>
+              <label id="add-inscrit-parental-row" class="hidden flex items-center gap-2"><input type="checkbox" id="add-inscrit-parental" class="accent-[#F7901E]"> Autorisation parentale signée</label>
             </div>
             <button onclick="submitAddInscrit()" class="w-full bg-brand text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">Créer le compte</button>
           </div>
@@ -1457,6 +1465,20 @@
           <label class="text-[11px] text-ink/55 block mb-1">Conditions de prêt imprimées sur la fiche à signer</label>
           <textarea id="materiel-charter" rows="3" placeholder="Ex. : l'appareil est rendu chargé, sans compte personnel. En cas de perte ou de casse, la valeur de remplacement est due." class="w-full border border-mango-100 rounded-lg px-2 py-1.5 text-sm"></textarea>
           <button onclick="saveLoanLimits()" class="w-full mt-3 bg-brand text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">Enregistrer les quantités</button>
+        </div>
+        </div>
+        <div>
+        <h2 class="text-lg font-bold text-ink mb-1 flex items-center gap-3"><span class="w-10 h-10 text-brand flex items-center justify-center shrink-0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg></span>Chartes et ordinateurs</h2>
+        <p class="text-sm text-ink/55 mb-4">Textes que l'usager accepte à l'inscription. Chaque usager a un identifiant de 6 chiffres pour les ordinateurs de la médiathèque, visible sur sa fiche et dans son appli.</p>
+        <div class="bg-white rounded-2xl border border-mango-100 p-4">
+          <label class="text-[11px] font-semibold text-ink/60 block mb-1">Charte informatique (ordinateurs, Internet, wifi)</label>
+          <textarea id="doc-charte" rows="4" class="w-full border border-mango-100 rounded-lg px-2 py-1.5 text-sm mb-1"></textarea>
+          <label class="flex items-center gap-2 text-xs text-ink/70 mb-3"><input type="checkbox" id="doc-require-charte" class="accent-[#F7901E]"> L'usager doit l'accepter</label>
+          <label class="text-[11px] font-semibold text-ink/60 block mb-1">Règlement intérieur de la médiathèque</label>
+          <textarea id="doc-reglement" rows="4" class="w-full border border-mango-100 rounded-lg px-2 py-1.5 text-sm mb-1"></textarea>
+          <label class="flex items-center gap-2 text-xs text-ink/70 mb-3"><input type="checkbox" id="doc-require-reglement" class="accent-[#F7901E]"> L'usager doit l'accepter</label>
+          <label class="flex items-center gap-2 text-xs text-ink/70"><input type="checkbox" id="doc-require-parental" class="accent-[#F7901E]"> Autorisation parentale signée exigée pour les mineurs (cochée sur la fiche de l'usager)</label>
+          <button onclick="saveCommuneDocuments()" class="w-full mt-3 bg-brand text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">Enregistrer les chartes</button>
         </div>
         </div>
         <div>
@@ -7652,6 +7674,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     document.getElementById('add-inscrit-name').value = '';
     document.getElementById('add-inscrit-email').value = '';
     document.getElementById('add-inscrit-password').value = '';
+    document.getElementById('add-inscrit-birth').value = '';
+    ['add-inscrit-charte', 'add-inscrit-reglement', 'add-inscrit-parental'].forEach(id => { document.getElementById(id).checked = false; });
+    toggleAddInscritParental();
     document.getElementById('add-inscrit-tariff').value = '';
     document.getElementById('add-inscrit-backdrop').classList.remove('hidden');
     document.getElementById('add-inscrit-backdrop').classList.add('flex');
@@ -7663,16 +7688,28 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     document.getElementById('add-inscrit-backdrop').classList.remove('flex');
   };
 
+  function birthDateIsMinor(v) {
+    if (!v) return false;
+    const b = new Date(v + 'T00:00:00'), n = new Date();
+    return new Date(b.getFullYear() + 18, b.getMonth(), b.getDate()) > n;
+  }
+  window.toggleAddInscritParental = function () {
+    const minor = birthDateIsMinor(document.getElementById('add-inscrit-birth').value);
+    document.getElementById('add-inscrit-parental-row').classList.toggle('hidden', !minor);
+  };
+
   window.submitAddInscrit = async function () {
     const full_name = document.getElementById('add-inscrit-name').value.trim();
     const email = document.getElementById('add-inscrit-email').value.trim();
-    const password = document.getElementById('add-inscrit-password').value;
+    const birth_date = document.getElementById('add-inscrit-birth').value;
+    const typedPassword = document.getElementById('add-inscrit-password').value;
+    const password = typedPassword || (birth_date ? birth_date.split('-').reverse().join('') : '');
     const tariff_category = document.getElementById('add-inscrit-tariff').value;
 
     const age_group = document.getElementById('add-inscrit-age').value;
     const resident = document.getElementById('add-inscrit-resident').value === 'oui';
     if (!full_name || !email || password.length < 8 || !tariff_category || !age_group) {
-      alert('Nom, e-mail, mot de passe (8 caractères minimum), catégorie tarifaire et âge sont obligatoires.');
+      alert('Nom, e-mail, date de naissance (ou mot de passe de 8 caractères minimum), catégorie tarifaire et âge sont obligatoires.');
       return;
     }
 
@@ -7682,6 +7719,17 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
     if (error || !data?.ok) { alert('Erreur : ' + (data?.message || frError(error) || 'échec de la création')); return; }
     if (data.user_id) await supabase.rpc('set_usager_neoscrib', { p_user_id: data.user_id, p_age_group: age_group, p_resident: resident, p_collectivite: false });
+    if (data.user_id) {
+      const minor = birthDateIsMinor(birth_date);
+      const { error: postesErr } = await supabase.rpc('set_usager_postes', {
+        p_user_id: data.user_id, p_birth_date: birth_date || null,
+        p_charte: document.getElementById('add-inscrit-charte').checked,
+        p_reglement: document.getElementById('add-inscrit-reglement').checked,
+        p_parental: minor ? document.getElementById('add-inscrit-parental').checked : null,
+      });
+      if (postesErr) alert('Compte créé, mais date de naissance et chartes non enregistrées : ' + frError(postesErr));
+      else if (!typedPassword && birth_date) await supabase.functions.invoke('mdp-usager', { body: { user_id: data.user_id } });
+    }
 
     closeAddInscritForm();
     await loadInscritsList();
@@ -7881,7 +7929,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
     currentFicheItems = items;
     currentFicheCommuneSettings = communeSettings;
-    setTimeout(() => { loadFamilySection(profile); loadDebtsSection(profile); loadAppAccessSection(profile); loadNeoscribSection(profile); }, 0);
+    setTimeout(() => { loadFamilySection(profile); loadDebtsSection(profile); loadAppAccessSection(profile); loadNeoscribSection(profile); loadPostesSection(profile); }, 0);
 
     const rowsHtml = renderFicheSections(items, communeSettings);
 
@@ -7916,6 +7964,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           </select>
         </div>
         <div id="fiche-neoscrib"></div>
+        <div id="fiche-postes"></div>
         <div id="fiche-debts"></div>
         <div id="fiche-app-access"></div>
         ${membershipRowHtml(profile)}
@@ -7988,6 +8037,53 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     });
     if (error) { alert('Erreur : ' + frError(error)); return; }
     loadNeoscribSection({ id: userId });
+  };
+
+  // Postes publics et chartes (01/12/2026) : identifiant court (6 chiffres)
+  // à taper sur les ordinateurs de la médiathèque (Neos), date de naissance
+  // complète, charte informatique, règlement intérieur, autorisation parentale.
+  async function loadPostesSection(profile) {
+    const box = document.getElementById('fiche-postes');
+    if (!box) return;
+    const { data, error } = await supabase.from('profiles').select('pc_login, birth_date, birth_year, must_change_password, charte_informatique_at, reglement_at, parental_consent').eq('id', profile.id).single();
+    if (error || !data) { box.innerHTML = ''; return; }
+    const age = data.birth_date ? Math.floor((Date.now() - new Date(data.birth_date + 'T00:00:00')) / 31557600000)
+      : (data.birth_year ? new Date().getFullYear() - data.birth_year : null);
+    const mineur = age != null && age < 18;
+    const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
+    box.innerHTML = `
+      <div class="px-4 py-2.5 border-b border-mango-50 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <span class="flex items-center gap-2"><span class="text-ink/50">Identifiant ordinateurs :</span><span class="font-bold text-ink tracking-wider text-sm">${escapeHtml((data.pc_login || '').replace(/(\d{3})(\d{3})/, '$1 $2'))}</span></span>
+        <span class="flex items-center gap-2"><span class="text-ink/50">Date de naissance :</span><input type="date" id="fiche-birth-date" max="${new Date().toISOString().slice(0, 10)}" value="${data.birth_date || ''}" onchange="saveUsagerPostes('${profile.id}')" class="border ${data.birth_date ? 'border-mango-100' : 'border-hibiscus-300'} rounded-full px-2 py-0.5 text-[11px] font-semibold text-ink/70 bg-white"></span>
+        <label class="flex items-center gap-1.5 text-ink/60"><input type="checkbox" id="fiche-charte" onchange="saveUsagerPostes('${profile.id}')" ${data.charte_informatique_at ? 'checked' : ''} class="accent-[#F7901E]"> Charte informatique signée${data.charte_informatique_at ? ` <span class="text-ink/40">(${fmt(data.charte_informatique_at)})</span>` : ''}</label>
+        <label class="flex items-center gap-1.5 text-ink/60"><input type="checkbox" id="fiche-reglement" onchange="saveUsagerPostes('${profile.id}')" ${data.reglement_at ? 'checked' : ''} class="accent-[#F7901E]"> Règlement intérieur accepté${data.reglement_at ? ` <span class="text-ink/40">(${fmt(data.reglement_at)})</span>` : ''}</label>
+        ${mineur ? `<label class="flex items-center gap-1.5 ${data.parental_consent ? 'text-ink/60' : 'text-hibiscus-600 font-semibold'}"><input type="checkbox" id="fiche-parental" onchange="saveUsagerPostes('${profile.id}')" ${data.parental_consent ? 'checked' : ''} class="accent-[#F7901E]"> Autorisation parentale</label>` : ''}
+        <button type="button" onclick="resetPcPassword('${profile.id}')" class="ml-auto text-[11px] font-semibold text-mango-700 hover:underline">Mot de passe = date de naissance</button>
+        ${data.must_change_password ? '<span class="text-[10.5px] text-ink/45">Mot de passe provisoire : à changer à la 1re connexion</span>' : ''}
+      </div>`;
+  }
+
+  window.saveUsagerPostes = async function (userId) {
+    const parental = document.getElementById('fiche-parental');
+    const { error } = await supabase.rpc('set_usager_postes', {
+      p_user_id: userId,
+      p_birth_date: document.getElementById('fiche-birth-date').value || null,
+      p_charte: document.getElementById('fiche-charte').checked,
+      p_reglement: document.getElementById('fiche-reglement').checked,
+      p_parental: parental ? parental.checked : null,
+    });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    loadPostesSection({ id: userId });
+    loadNeoscribSection({ id: userId });
+  };
+
+  window.resetPcPassword = async function (userId) {
+    if (!document.getElementById('fiche-birth-date').value) { alert('Renseigne d\'abord la date de naissance.'); return; }
+    if (!confirm('Le mot de passe de cet usager (appli et ordinateurs) devient sa date de naissance, au format JJMMAAAA (exemple : 14031985). Il devra le changer à sa première connexion. Continuer ?')) return;
+    const { data, error } = await supabase.functions.invoke('mdp-usager', { body: { user_id: userId } });
+    if (error || !data?.ok) { alert('Erreur : ' + (data?.message || frError(error) || 'échec')); return; }
+    alert('C\'est fait : le mot de passe est maintenant la date de naissance (JJMMAAAA).');
+    loadPostesSection({ id: userId });
   };
 
   async function loadAppAccessSection(profile) {
@@ -8929,6 +9025,19 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         </div>`).join('');
   }
 
+  window.saveCommuneDocuments = async function () {
+    const { error } = await supabase.rpc('update_commune_documents', {
+      p_commune_id: myCommuneId,
+      p_charte: document.getElementById('doc-charte').value,
+      p_reglement: document.getElementById('doc-reglement').value,
+      p_require_charte: document.getElementById('doc-require-charte').checked,
+      p_require_reglement: document.getElementById('doc-require-reglement').checked,
+      p_require_parental: document.getElementById('doc-require-parental').checked,
+    });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    alert('Chartes enregistrées.');
+  };
+
   async function loadTeamAndTariffs() {
     if (!myCommuneId) return;
 
@@ -8959,6 +9068,11 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       document.getElementById('materiel-min-age').value = String(commune.materiel_min_age ?? 0);
       document.getElementById('materiel-checklist').value = commune.materiel_return_checklist ?? '';
       document.getElementById('materiel-charter').value = commune.materiel_charter || '';
+      document.getElementById('doc-charte').value = commune.charte_informatique || '';
+      document.getElementById('doc-reglement').value = commune.reglement_interieur || '';
+      document.getElementById('doc-require-charte').checked = !!commune.require_charte_informatique;
+      document.getElementById('doc-require-reglement').checked = !!commune.require_reglement;
+      document.getElementById('doc-require-parental').checked = commune.require_parental_consent !== false;
       document.getElementById('family-limit-general').value = commune.family_max_general ?? 10;
       document.getElementById('family-limit-jeunesse').value = commune.family_max_jeunesse ?? 10;
       if (commune.lost_default_fee_cents != null) {
