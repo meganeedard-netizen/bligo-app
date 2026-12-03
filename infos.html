@@ -6,7 +6,7 @@
 <title>BliGO - Mes informations</title>
 <link rel="stylesheet" href="css/bligo.css?v=20261123b">
 <link rel="stylesheet" href="css/theme-sombre.css?v=20261028">
-<link rel="stylesheet" href="css/accessibilite.css?v=20261203c">
+<link rel="stylesheet" href="css/accessibilite.css?v=20261203d">
 <script src="js/accessibilite.js?v=20261203"></script>
 <script src="js/apparence.js?v=20261029a"></script>
 <link rel="preload" href="css/fonts/inter-latin-1ab1ad.woff2" as="font" type="font/woff2" crossorigin>
@@ -103,7 +103,7 @@
       <p class="text-base font-bold text-ink">Notifications</p>
       <p class="text-xs text-ink/55 mt-0.5">Pour recevoir les messages sur tes réservations, tes retours et ta liste d'envie.</p>
     </div>
-    <button type="button" id="notif-toggle" role="switch" aria-checked="false" class="toggle shrink-0"><span></span></button>
+    <button type="button" id="notif-toggle" role="switch" aria-label="Notifications" aria-checked="false" class="toggle shrink-0"><span></span></button>
   </div>
 
   <!-- Récap de l'agenda par e-mail (16/11/2026) -->
@@ -130,7 +130,7 @@
 
 <script type="module">
   import { supabase } from './js/supabaseClient.js?v=20261103b';
-  import { applyCachedTheme, applyCommuneTheme } from './js/theme.js?v=20261016d';
+  import { applyCachedTheme, applyCommuneTheme } from './js/theme.js?v=20261203';
   applyCachedTheme();
 
   const CATEGORIES = [

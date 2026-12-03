@@ -110,3 +110,36 @@ html.texte-grand .access-titre, html.texte-tres-grand .access-titre { font-size:
 .hub-fait { background: #E6FAF6; border-radius: 12px; padding: 14px; color: #10302A; font-weight: 700; }
 html.texte-grand .hub-badge, html.texte-tres-grand .hub-badge { font-size: calc(11px * var(--bligo-texte)); }
 html.texte-grand .hub-bandeau, html.texte-tres-grand .hub-bandeau { font-size: calc(14px * var(--bligo-texte)); }
+
+/* 5. Contraste RGAA, suite de l'audit automatique du 03/12/2026 (axe-core).
+   Couleurs par défaut (sans thème de médiathèque) : les teintes de texte
+   orange/rose sont assombries ; un thème choisi est corrigé par js/theme.js. */
+:root {
+  --color-mango-600: #AE5A0B; --color-mango-700: #A9550D; --color-mango-800: #9E4E12;
+  --bligo-sur-accent: #10302A;
+}
+/* Boutons orange vif : texte vert très foncé (6,7:1) au lieu du blanc (2:1). */
+.bg-mango-400.text-white, .bg-mango-500.text-white, .bg-hibiscus-400.text-white, .bg-hibiscus-500.text-white { color: var(--bligo-sur-accent); }
+/* Rouges pâles (Supprimer, alertes) */
+.text-red-500, .text-red-500\/70, .text-red-600\/80, .text-red-400, .bg-red-50.text-red-600, .bg-red-50 .text-red-600 { color: #B91C1C; }
+/* Menu du logiciel : titres de groupes et liens plus nets sur la couleur principale */
+.bo-nav-group { color: rgb(255 255 255 / .85) !important; }
+.agent-nav-btn { color: rgb(255 255 255 / .94); }
+.bg-brand .text-white\/40, .bg-brand .text-white\/45, .bg-brand .text-white\/50, .bg-brand .text-white\/55 { color: rgb(255 255 255 / .85); }
+.profile-section-title { color: rgb(27 75 67 / .85) !important; }
+
+/* 6. Repère du clavier visible partout (critère 10.7) */
+a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible,
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, [role="switch"]:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #1D5FC9; outline-offset: 2px; border-radius: 6px;
+}
+
+/* 7. Petites cibles tactiles portées à 24 px (WCAG 2.5.8) */
+button[aria-label="Effacer"] { min-width: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+button[aria-label$="étoile"], button[aria-label$="étoiles"] { min-width: 24px; min-height: 24px; }
+button[onclick^="openOpeningHoursModal"] { min-height: 24px; padding-top: 4px; padding-bottom: 4px; }
+/* Case chiffrée à zéro (accueil du logiciel) : grisée sans perdre le contraste */
+.bo-kpi.bo-kpi-vide { background: #F4F6F5; }
+.bo-kpi.bo-kpi-vide svg { opacity: .45; }
+/* Sur la couleur principale (menu, boutons pleins) : repère blanc */
+.bg-brand :focus-visible, .bg-brand:focus-visible { outline-color: #fff; }
