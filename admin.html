@@ -7773,12 +7773,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const ids = (profiles || []).map(p => p.id);
     let countsByUser = {};
     if (ids.length) {
-      const { data: loans } = await supabase.from('loans').select('user_id, returned_at').in('user_id', ids);
-      (loans || []).forEach(l => {
-        const c = countsByUser[l.user_id] || (countsByUser[l.user_id] = { total: 0, active: 0 });
-        c.total += 1;
-        if (!l.returned_at) c.active += 1;
-      });
+      // Comptes côté serveur (03/12/2026) : le détail des prêts rendus depuis
+      // plus de 4 mois n'est plus lisible par les agents.
+      const { data: counts } = await supabase.rpc('loan_counts_for_users', { p_user_ids: ids });
+      (counts || []).forEach(c => { countsByUser[c.user_id] = { total: c.total, active: c.active }; });
     }
 
     inscritsList = (profiles || []).map(p => ({
@@ -7988,7 +7986,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return `
       <p class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-mango-700">Emprunts en cours (${active.length})</p>
       <div id="fiche-active-list" class="divide-y divide-mango-50">${renderFicheHistoryRows(active, communeSettings)}</div>
-      <p class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink/40 border-t border-mango-100 mt-2">Historique (${past.length})</p>
+      <p class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink/40 border-t border-mango-100 mt-2">Historique, 4 derniers mois (${past.length})</p>
       <div id="fiche-past-list" class="divide-y divide-mango-50">${renderFicheHistoryRows(past, communeSettings)}</div>
     `;
   }
@@ -9005,10 +9003,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const isCurrent = year === new Date().getFullYear();
     status.textContent = 'Calcul en cours…';
     const start = new Date(year, 0, 1).toISOString();
-    // Un comptage par mois (count + head) : l'API limite les lignes renvoyées.
-    const monthCounts = Array.from({ length: 12 }, (_, m) => supabase.from('loans')
-      .select('id', { count: 'exact', head: true }).eq('borrowed_at_commune_id', myCommuneId)
-      .gte('borrowed_at', new Date(year, m, 1).toISOString()).lt('borrowed_at', new Date(year, m + 1, 1).toISOString()));
+    // Comptage côté serveur, sans nom (03/12/2026) : les agents ne lisent plus
+    // les prêts rendus depuis plus de 4 mois, les statistiques restent complètes.
+    const monthCounts = [supabase.rpc('loan_counts_by_month', { p_commune_id: myCommuneId, p_year: year })];
     const { lignesNeoscrib } = await neoscribModule();
     let neoRows;
     try { neoRows = await lignesNeoscrib({ supabase, communeId: myCommuneId, year, rapport: 'b' }); }
@@ -9019,7 +9016,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     ]);
     const rows = neoRows;
     const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-    const perMonth = perMonthRes.map(r => r.count ?? 'NC');
+    const perMonth = Array.isArray(perMonthRes[0]?.data) ? perMonthRes[0].data : months.map(() => 'NC');
     rows.push(['', '', ''], ['Prêts par mois', '', '']);
     months.forEach((m, i) => rows.push([m, perMonth[i], '']));
     if (isCurrent && top?.data?.length) {
