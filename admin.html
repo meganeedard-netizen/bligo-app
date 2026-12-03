@@ -10645,6 +10645,114 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         </ol>` : ''}`;
   }
 
+  // ---------- Notice chapeau : l'œuvre (03/12/2026, demande de Cognac) ----------
+  // Toutes les éditions, traductions et adaptations d'une même œuvre sont
+  // rattachées à une seule œuvre (works). Rattachement automatique (même titre,
+  // même auteur) ; ici, l'agent rattache à la main une traduction, un film, une
+  // BD, ou détache une notice rangée par erreur.
+  const WORK_RELATIONS = [['edition', 'Édition'], ['traduction', 'Traduction'], ['adaptation', 'Adaptation (film, BD…)']];
+  function workRelationSelect(bookId, value) {
+    return `<select onchange="workSetRelation(${bookId}, this.value)" class="text-xs border border-mango-100 rounded-lg px-2 py-1 bg-white">
+      ${WORK_RELATIONS.map(([v, l]) => `<option value="${v}" ${v === (value || 'edition') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  }
+  function workBookLine(x, currentId) {
+    const meta = [x.category, x.publisher, x.published_date ? String(x.published_date).slice(0, 4) : ''].filter(Boolean).join(' · ');
+    return `<div class="flex items-center gap-2 py-2 border-t border-mango-50">
+      <div class="flex-1 min-w-0">
+        <p class="text-[13px] font-semibold text-ink truncate">${x.id === currentId ? '' : `<button type="button" onclick="openBookDetail(${x.id})" class="underline decoration-mango-200 text-left">`}${escapeHtml(x.title)}${x.id === currentId ? ' <span class="text-[11px] font-semibold text-mango-700">(cette notice)</span>' : '</button>'}</p>
+        <p class="text-[11px] text-ink/60 truncate">${escapeHtml([x.author, meta].filter(Boolean).join(' · '))}</p>
+      </div>
+      ${workRelationSelect(x.id, x.work_relation)}
+      <button type="button" onclick="workUnlink(${x.id}, ${currentId})" class="text-[11px] font-semibold text-ink/70 hover:text-red-700 whitespace-nowrap">Détacher</button>
+    </div>`;
+  }
+  async function loadWorkPanel(bookId) {
+    const box = document.getElementById('bd-work');
+    if (!box) return;
+    const { data: me } = await supabase.from('books').select('id, work_id, work_relation').eq('id', bookId).maybeSingle();
+    if (!me?.work_id) { box.innerHTML = ''; return; }
+    const [{ data: work }, { data: membres }, { data: sugg }] = await Promise.all([
+      supabase.from('works').select('id, title, author').eq('id', me.work_id).maybeSingle(),
+      supabase.from('books').select('id, title, author, category, publisher, published_date, work_relation, commune_id').eq('work_id', me.work_id).order('id'),
+      supabase.rpc('work_suggestions', { p_book_id: bookId }),
+    ]);
+    if (Number(document.getElementById('book-modal-content').dataset.bookId) !== bookId) return;
+    const visibles = (membres || []).filter(x => x.id === bookId || books.some(y => y.id === x.id));
+    const cache = (membres || []).length - visibles.length;
+    box.innerHTML = `
+      <div class="bg-white border border-mango-100 rounded-xl p-4">
+        <div class="flex items-start gap-2">
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wide text-ink/70">Œuvre (notice chapeau)</p>
+            <p id="bd-work-title" class="text-sm font-bold text-ink mt-0.5">${escapeHtml(work?.title || '')}${work?.author ? ` <span class="font-normal text-ink/70">· ${escapeHtml(work.author)}</span>` : ''}</p>
+          </div>
+          <button type="button" onclick="workRenamePrompt(${me.work_id}, ${bookId})" class="text-[11px] font-semibold text-mango-700 underline whitespace-nowrap">Renommer</button>
+        </div>
+        <p class="text-[11px] text-ink/60 mt-1 mb-1">Dans l'appli, ces notices forment une seule carte, avec toutes les versions dans la fiche. Une « édition » peut remplacer une autre pour la file d'attente ; une traduction ou une adaptation, non.</p>
+        ${visibles.map(x => workBookLine(x, bookId)).join('')}
+        ${cache > 0 ? `<p class="text-[11px] text-ink/60 pt-2 border-t border-mango-50">+ ${cache} notice${cache > 1 ? 's' : ''} dans d'autres médiathèques</p>` : ''}
+        ${(sugg || []).length ? `<div class="mt-3 bg-mango-50 rounded-lg p-3">
+          <p class="text-xs font-bold text-ink">Peut-être la même œuvre</p>
+          ${(sugg || []).map(x => `<div class="flex items-center gap-2 mt-2">
+            <p class="flex-1 min-w-0 text-[12px] text-ink truncate"><b>${escapeHtml(x.title)}</b> · ${escapeHtml([x.author, x.category, x.publisher].filter(Boolean).join(' · '))}</p>
+            <select id="sugg-rel-${x.id}" class="text-xs border border-mango-100 rounded-lg px-2 py-1 bg-white">${WORK_RELATIONS.map(([v, l]) => `<option value="${v}" ${v === (x.category === books.find(y => y.id === bookId)?.category ? 'edition' : 'adaptation') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            <button type="button" onclick="workLink(${x.id}, ${bookId}, document.getElementById('sugg-rel-${x.id}').value)" class="text-xs font-semibold bg-brand text-white rounded-full px-3 py-1.5 whitespace-nowrap">Rattacher</button>
+          </div>`).join('')}
+        </div>` : ''}
+        <div class="mt-3">
+          <p class="text-xs font-bold text-ink mb-1">Rattacher une autre notice à cette œuvre</p>
+          <input id="bd-work-search" type="search" oninput="workSearch(${bookId})" placeholder="Titre ou auteur (ex. Les Misérables, Hugo)" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm">
+          <div id="bd-work-results" class="flex flex-col"></div>
+        </div>
+      </div>`;
+  }
+  window.workSearch = function (bookId) {
+    const q = searchNormalize(document.getElementById('bd-work-search')?.value || '');
+    const out = document.getElementById('bd-work-results');
+    if (!out) return;
+    if (q.length < 2) { out.innerHTML = ''; return; }
+    const me = books.find(x => x.id === bookId);
+    const found = books.filter(x => x.id !== bookId && x.work_id !== me?.work_id && !x.archived &&
+      (searchNormalize(x.title).includes(q) || searchNormalize(x.author).includes(q))).slice(0, 8);
+    out.innerHTML = found.length ? found.map(x => `<div class="flex items-center gap-2 py-2 border-t border-mango-50">
+        <p class="flex-1 min-w-0 text-[12px] text-ink truncate"><b>${escapeHtml(x.title)}</b> · ${escapeHtml([x.author, x.category, x.publisher].filter(Boolean).join(' · '))}</p>
+        <select id="srch-rel-${x.id}" class="text-xs border border-mango-100 rounded-lg px-2 py-1 bg-white">${WORK_RELATIONS.map(([v, l]) => `<option value="${v}" ${v === (x.category === me?.category ? 'edition' : 'adaptation') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" onclick="workLink(${x.id}, ${bookId}, document.getElementById('srch-rel-${x.id}').value)" class="text-xs font-semibold bg-brand text-white rounded-full px-3 py-1.5 whitespace-nowrap">Rattacher</button>
+      </div>`).join('')
+      : '<p class="text-[12px] text-ink/60 py-2">Aucune notice ne correspond.</p>';
+  };
+  async function workAfterChange(bookId) {
+    const { data } = await supabase.from('books').select('id, work_id, work_relation, work_manual').in('id', books.map(x => x.id));
+    (data || []).forEach(d => { const x = books.find(y => y.id === d.id); if (x) Object.assign(x, d); });
+    loadWorkPanel(bookId);
+  }
+  window.workLink = async function (otherId, bookId, relation) {
+    const { data, error } = await supabase.rpc('work_link', { p_book_id: otherId, p_target_book_id: bookId, p_relation: relation });
+    if (error || data?.ok === false) { alert('Erreur : ' + (error ? frError(error) : data.message)); return; }
+    workAfterChange(bookId);
+  };
+  window.workUnlink = async function (otherId, bookId) {
+    if (!confirm(otherId === bookId ? 'Détacher cette notice de l\'œuvre ? Elle redeviendra une œuvre à elle seule.' : 'Détacher cette notice de l\'œuvre ?')) return;
+    const { error } = await supabase.rpc('work_unlink', { p_book_id: otherId });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    workAfterChange(bookId);
+  };
+  window.workSetRelation = async function (otherId, relation) {
+    const { error } = await supabase.rpc('work_set_relation', { p_book_id: otherId, p_relation: relation });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    const x = books.find(y => y.id === otherId); if (x) x.work_relation = relation;
+  };
+  window.workRenamePrompt = async function (workId, bookId) {
+    const { data: w } = await supabase.from('works').select('title, author').eq('id', workId).maybeSingle();
+    const title = prompt('Titre de l\'œuvre (ex. Les Misérables) :', w?.title || '');
+    if (title === null || !title.trim()) return;
+    const author = prompt('Auteur de l\'œuvre (ex. Victor Hugo) :', w?.author || '');
+    if (author === null) return;
+    const { error } = await supabase.rpc('work_rename', { p_work_id: workId, p_title: title, p_author: author });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    loadWorkPanel(bookId);
+  };
+
   window.openBookDetail = function (id) {
     const b = books.find(x => x.id === id);
     if (!b) return;
@@ -10715,6 +10823,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       </div>
       ${ageSelectsHtml('bd', { ...b, min_age: b.min_age || (b.adult_only ? 18 : '') }, f => f === 'age_rating' ? `onchange="const m = ratingMinAge(this.value); if (m != null) document.getElementById('bd-min-age').value = String(m || '')"` : '')}
       ${seriesPanelHtml(b)}
+      <div id="bd-work" class="mb-3"></div>
       ${bookFieldRow('Sujets (Rameau)', 'bd-subjects', b.subjects, { textarea: true })}
       ${bookFieldRow('Sommaire (un article ou un chapitre par ligne)', 'bd-contents', b.contents, { textarea: true })}
       ${bookFieldRow('Résumé', 'bd-summary', b.summary, { textarea: true })}
@@ -10722,6 +10831,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       <button onclick="saveBookDetail(${b.id})" class="w-full bg-brand text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">Enregistrer</button>
     `;
     loadBookAvailability(b);
+    loadWorkPanel(b.id);
     supabase.rpc('book_cataloger', { p_book_id: b.id }).then(({ data }) => {
       const el = document.getElementById('bd-cataloger'), c = data?.[0];
       if (el && c && Number(document.getElementById('book-modal-content').dataset.bookId) === b.id)

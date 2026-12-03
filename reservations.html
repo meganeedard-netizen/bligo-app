@@ -433,6 +433,7 @@
           <p class="text-sm font-bold text-ink truncate">${h.title}</p>
           <p class="text-xs text-ink/55 truncate">${h.author || ''}</p>
           <p class="text-[11px] font-semibold text-mango-700 mt-1">⏳ Tu es n° ${h.queue_position} dans la file</p>
+          ${h.any_edition ? `<p class="text-[11px] text-ink/60 mt-0.5">N'importe quelle édition : tu auras la première qui revient</p>` : ''}
         </div>
         <button onclick="leaveMyHold(${h.hold_id})" class="shrink-0 text-[11px] text-ink/40 underline">Quitter</button>
       </div>`).join('');

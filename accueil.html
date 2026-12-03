@@ -698,10 +698,17 @@
     myHolds = Object.fromEntries((data || []).map(h => [h.book_id, { hold_id: h.hold_id, position: h.queue_position }]));
   }
 
-  window.joinHold = async function (bookId) {
+  window.joinHold = async function (bookId, anyEdition = false) {
     if (!requireAccount('reserve')) return;
     if (!(await ensureEmailVerified(currentUser, "de te mettre dans la file d'attente"))) return;
-    const { data, error } = await supabase.rpc('join_hold', { p_book_id: bookId });
+    const { data, error } = await supabase.rpc('join_hold', { p_book_id: bookId, p_any_edition: !!anyEdition });
+    // Une autre édition s'est libérée entre-temps (03/12/2026).
+    if (data && data.ok === false && data.other_available) {
+      const choice = await showDialog({ title: 'Une autre édition est disponible', message: data.message,
+        buttons: [{ label: 'La réserver', value: 'resa', primary: true }, { label: 'Fermer', value: null }] });
+      if (choice === 'resa') await reserveBook(data.other_available, { disabled: false, textContent: '' });
+      return;
+    }
     if (error) { showAppAlert(frError(error)); return; }
     // Déjà à son maximum (22/10/2026) : la liste d'envie plutôt que la file.
     if (data && data.ok === false && data.limit_reached) {
@@ -717,7 +724,9 @@
       return;
     }
     if (data && data.ok === false) { showAppAlert(data.message); return; }
-    showSnackbar('Ce livre est indisponible pour le moment. Tu seras prévenu par notification et mail dès son retour.', { duration: 5000 });
+    showSnackbar(anyEdition
+      ? 'Tu es dans la file d\'attente. Tu seras prévenu par notification et mail dès qu\'une édition revient en rayon.'
+      : 'Ce livre est indisponible pour le moment. Tu seras prévenu par notification et mail dès son retour.', { duration: 5000 });
     await loadHolds();
     renderBooks();
   };
@@ -851,6 +860,37 @@
     return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   }
 
+  // ---------- Notices chapeaux (03/12/2026, demande de Cognac) ----------
+  // Les éditions, traductions et adaptations d'une même œuvre (books.work_id)
+  // ne font qu'une carte dans le catalogue ; la fiche liste toutes les versions.
+  const RELATION_LABELS = { traduction: 'Traduction', adaptation: 'Adaptation' };
+  function workSiblings(b) {
+    return b.work_id ? books.filter(x => x.work_id === b.work_id && x.id !== b.id && !tooYoungFor(x)) : [];
+  }
+  // Éditions interchangeables : même type de document, « édition » des deux côtés
+  // (même règle que compatible_editions côté base).
+  function compatibleEditions(b) {
+    if ((b.work_relation || 'edition') !== 'edition') return [];
+    return workSiblings(b).filter(x => x.category === b.category && (x.work_relation || 'edition') === 'edition' && !x.on_site_only);
+  }
+  function groupByWork(list) {
+    const groups = new Map(), out = [];
+    list.forEach(b => {
+      const key = b.work_id ? 'w' + b.work_id : 'b' + b.id;
+      if (groups.has(key)) { groups.get(key).push(b); return; }
+      groups.set(key, [b]); out.push(key);
+    });
+    return out.map(key => {
+      const g = groups.get(key);
+      if (g.length === 1) return g[0];
+      // Carte du groupe : de préférence une édition disponible du même type que la première.
+      const first = g[0];
+      const rep = g.find(x => x.available && !x.on_site_only && x.category === first.category && (x.work_relation || 'edition') === 'edition')
+        || g.find(x => x.available && !x.on_site_only) || first;
+      return { ...rep, _autres: g.length - 1 };
+    });
+  }
+
   function renderBooks() {
     const list = document.getElementById('book-list');
     const reservedBookIds = new Set(reservations.filter(isActiveReservation).map(r => r.books?.id));
@@ -916,6 +956,8 @@
         : [...filtered].sort((a, b) => melange(a.id) - melange(b.id));
     }
 
+    filtered = groupByWork(filtered);
+
     if (filtered.length === 0) {
       const emptyText = q ? 'Aucun livre ne correspond à ta recherche.' : ['Jeux', 'Jeux vidéo'].includes(activeCategory) ? 'Aucun jeu pour le moment.' : activeCategory === 'Films' ? 'Aucun film pour le moment.' : activeCategory === 'Instruments' ? 'Aucun instrument pour le moment.' : CATEGORIES_SI_PRESENTES.has(activeCategory) ? 'Aucun document dans cette catégorie pour le moment.' : 'Aucun livre dans cette catégorie.';
       list.innerHTML = `<p class="col-span-full text-sm text-ink/40 text-center py-10">${emptyText}</p>`;
@@ -949,6 +991,7 @@
           ${categoryTagHtml(b.category)}
           <p class="text-[12px] font-bold text-ink leading-tight truncate">${b.title}</p>
           <p class="text-[10.5px] text-ink/50 mt-0.5">${b.author}</p>
+          ${b._autres ? `<p class="text-[10.5px] font-semibold text-mango-700 mt-0.5">+ ${b._autres} autre${b._autres > 1 ? 's' : ''} version${b._autres > 1 ? 's' : ''}</p>` : ''}
           ${btnHtml}
         </div>`;
     }).join('');
@@ -1097,6 +1140,29 @@
     </details>`;
   }
 
+  // Toutes les versions de l'œuvre dans la fiche (03/12/2026).
+  function versionsBlockHtml(b) {
+    const autres = workSiblings(b);
+    if (!autres.length) return '';
+    const ordre = { edition: 0, traduction: 1, adaptation: 2 };
+    autres.sort((x, y) => (ordre[x.work_relation] ?? 0) - (ordre[y.work_relation] ?? 0) || (y.available - x.available));
+    return `<div class="mt-4">
+      <p class="text-[12px] font-semibold text-ink/70">📚 Les autres versions de cette œuvre (${autres.length})</p>
+      <div class="flex flex-col gap-1.5 mt-2">${autres.map(x => {
+        const type = CATEGORY_SHORT_LABELS[x.category] || x.category || '';
+        const rel = RELATION_LABELS[x.work_relation];
+        const infos = [rel, x.publisher, x.published_date ? String(x.published_date).slice(0, 4) : '', x.language && rel === 'Traduction' ? x.language : ''].filter(Boolean).join(' · ');
+        return `<button type="button" onclick="openBookModal(${x.id})" class="text-left flex items-center gap-3 bg-brand/5 rounded-xl px-3 py-2">
+          <span class="flex-1 min-w-0">
+            <span class="block text-[12px] font-bold text-ink truncate">${escapeHtml(x.title)}</span>
+            <span class="block text-[11px] text-ink/60 truncate">${[type, infos].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+          </span>
+          <span class="shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 ${x.on_site_only ? 'bg-brand/5 text-ink/60' : x.available ? 'bg-emerald-50 text-emerald-700' : 'bg-mango-50 text-mango-700'}">${x.on_site_only ? 'Sur place' : x.available ? 'Disponible' : 'Emprunté'}</span>
+        </button>`;
+      }).join('')}</div>
+    </div>`;
+  }
+
   window.openBookModal = async function (bookId) {
     const b = books.find(x => x.id === bookId);
     if (!b) return;
@@ -1112,7 +1178,19 @@
     } else if (reserved) {
       btnHtml = `<button disabled class="w-full mt-4 text-sm font-semibold bg-mango-100 text-mango-700 rounded-2xl py-3">${activeStatusLabel(b.id)}</button>` + wishlistButtonHtml(b.id, true);
     } else if (!b.available) {
-      btnHtml = holdButtonHtml(b.id, true) + `<div class="${holdsEnabled ? '' : 'mt-4'}">${wishlistButtonHtml(b.id, true)}</div>`;
+      // N'importe quelle édition (03/12/2026) : une autre édition en rayon est
+      // proposée tout de suite ; sinon, case cochée par défaut pour la file.
+      const compat = compatibleEditions(b);
+      const libre = compat.find(x => x.available);
+      const libreHtml = libre && reservationScope !== 'empruntes'
+        ? `<div class="mt-4 bg-emerald-50 rounded-2xl px-4 py-3">
+            <p class="text-sm font-semibold text-emerald-700">Une autre édition est disponible</p>
+            <p class="text-[12px] text-emerald-700 mt-0.5">${escapeHtml([libre.publisher, libre.published_date ? String(libre.published_date).slice(0, 4) : ''].filter(Boolean).join(' · ') || libre.title)}</p>
+            <button type="button" data-book-id="${libre.id}" class="modal-reserve-other-btn w-full mt-2 text-sm font-semibold bg-brand text-white rounded-xl py-2.5 active:scale-[0.98] transition">Réserver cette édition</button>
+          </div>` : '';
+      const anyHtml = compat.length && holdsEnabled && !myHolds[b.id]
+        ? `<label class="flex items-start gap-2.5 mt-4 text-sm text-ink cursor-pointer"><input type="checkbox" id="any-edition-cb" checked style="accent-color:#1B4B43" class="w-5 h-5 mt-0.5 shrink-0"><span>N'importe quelle édition me convient<span class="block text-[12px] text-ink/60">Tu auras la première qui revient en rayon.</span></span></label>` : '';
+      btnHtml = libreHtml + anyHtml + holdButtonHtml(b.id, true) + `<div class="${holdsEnabled ? '' : 'mt-4'}">${wishlistButtonHtml(b.id, true)}</div>`;
     } else if (reservationScope === 'empruntes') {
       btnHtml = `<p class="w-full mt-4 text-center text-sm font-semibold bg-emerald-50 text-emerald-700 rounded-2xl py-3">📚 Disponible en rayon : viens l'emprunter à la médiathèque${b.shelf_location ? ` (cote ${escapeHtml(b.shelf_location)})` : ''}</p>` + wishlistButtonHtml(b.id, true);
     } else {
@@ -1143,6 +1221,7 @@
         </div>
       </div>
       ${seriesBlockHtml(b)}
+      ${versionsBlockHtml(b)}
       ${b.summary ? `<p class="text-sm text-ink/70 leading-relaxed mt-4">${b.summary}</p>` : `<p class="text-sm text-ink/40 italic mt-4">Résumé non disponible pour ce titre.</p>`}
       ${contentsBlockHtml(b)}
       ${(b.players || b.play_duration) ? `<p class="text-[12px] text-ink/60 mt-2">🎲 ${[b.players, b.play_duration, b.age_range].filter(Boolean).join(' · ')}</p>` : ''}
@@ -1158,9 +1237,17 @@
       openBookModal(b.id);
     }));
     document.querySelector('#book-modal-content .join-hold-btn, #book-modal-backdrop .join-hold-btn')?.addEventListener('click', async () => {
-      await joinHold(b.id);
+      await joinHold(b.id, !!document.getElementById('any-edition-cb')?.checked);
       openBookModal(b.id);
     });
+    const otherBtn = document.querySelector('#book-modal-content .modal-reserve-other-btn');
+    if (otherBtn) {
+      otherBtn.addEventListener('click', async () => {
+        await reserveBook(Number(otherBtn.dataset.bookId), otherBtn);
+        openedFromWishlist = false;
+        closeBookModal();
+      });
+    }
     document.querySelector('#book-modal-content .leave-hold-btn, #book-modal-backdrop .leave-hold-btn')?.addEventListener('click', async () => {
       await leaveHold(b.id);
       openBookModal(b.id);
