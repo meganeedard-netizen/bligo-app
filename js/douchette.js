@@ -121,6 +121,42 @@
     }, 350);
   });
 
+  // Douchette réglée en clavier américain (QWERTY) sur un ordinateur en français
+  // (AZERTY) : « 9782072700486 » arrive en « çè!é)é... », A/Q et Z/W inversés.
+  // On remet le code d'aplomb avant que le logiciel le lise (03/12/2026).
+  // Ne touche qu'à une saisie très rapide (douchette, pas un humain) qui contient
+  // ces caractères impossibles dans un code-barres : un titre tapé à la main
+  // comme « L'été » n'est jamais modifié.
+  const QWERTY_VERS_AZERTY = {
+    '&': '1', 'é': '2', '"': '3', "'": '4', '(': '5', '§': '6', 'è': '7', '!': '8', 'ç': '9', 'à': '0',
+    '-': '6', '_': '8', ')': '-', 'a': 'q', 'q': 'a', 'z': 'w', 'w': 'z', 'A': 'Q', 'Q': 'A', 'Z': 'W', 'W': 'Z',
+    ',': 'm', '?': 'M', 'm': ';', ':': '.', '=': '/',
+  };
+  const frappes = new WeakMap();
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || !e.isTrusted) return;
+    const t = el.value.length <= 1 ? [] : (frappes.get(el) || []);
+    t.push(performance.now());
+    frappes.set(el, t.slice(-40));
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || e.key !== 'Enter') return;
+    const t = frappes.get(el) || [];
+    frappes.delete(el);
+    const v = (el.value || '').trim();
+    if (v.length < 4 || /\s/.test(v) || !/[&é"'(§è!çà]/.test(v) || t.length < 4) return;
+    const ecarts = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
+    if (ecarts[Math.floor(ecarts.length / 2)] > 35) return; // frappe humaine
+    el.value = [...v].map(c => QWERTY_VERS_AZERTY[c] ?? c).join('');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!window.__douchetteQwertySignale) {
+      window.__douchetteQwertySignale = true;
+      console.info('BliGO : douchette en clavier QWERTY détectée, code corrigé automatiquement.');
+    }
+  }, true);
+
   // Code reçu (la douchette envoie « Entrée » à la fin) : confirmation visible.
   document.addEventListener('keydown', (e) => {
     if (!courant || e.key !== 'Enter' || !estDansCible(e.target, courant.cible)) return;
