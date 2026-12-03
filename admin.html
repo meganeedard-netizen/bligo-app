@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>BliGO - Back-office</title>
 <link rel="stylesheet" href="css/bligo.css?v=20261123b">
+<link rel="stylesheet" href="css/accessibilite.css?v=20261203">
+<script src="js/accessibilite.js?v=20261203"></script>
 <link rel="preload" href="css/fonts/inter-latin-1ab1ad.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css?v=20261023">
 <style>
@@ -183,6 +185,7 @@
         <button onclick="addVisitorGroup()" style="touch-action: manipulation;" class="bo-btn-sm whitespace-nowrap">+ Groupe</button>
       </div>
       <div class="lg:hidden flex items-center gap-2">
+        <button type="button" onclick="openAccessModal()" class="bo-btn-sm" aria-label="Affichage : taille du texte et police">Aa</button>
         <a href="accueil.html" class="bo-btn-sm">Appli</a>
         <button onclick="logout()" class="bo-btn-sm">Déconnexion</button>
       </div>
@@ -271,6 +274,7 @@
         Réglages
       </button>
       <div class="hidden lg:flex flex-col gap-0.5 mt-auto pt-4 border-t border-white/10">
+        <button type="button" onclick="openAccessModal()" style="touch-action: manipulation;" class="agent-nav-btn"><svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l5-14 5 14"/><path d="M6 14h6"/><path d="M15.5 19l3-8 3 8"/><path d="M16.6 16.5h3.8"/></svg>Affichage</button>
         <a href="accueil.html" class="agent-nav-btn"><svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l8-7 8 7"/><path d="M6 10.3V19a1 1 0 0 0 1 1h3v-6h4v6h3a1 1 0 0 0 1-1v-8.7"/></svg>Appli usagers</a>
         <button onclick="logout()" class="agent-nav-btn"><svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button>
       </div>
@@ -367,7 +371,7 @@
 
         <div id="counter-panel-return" class="hidden">
           <div class="flex items-center justify-between gap-3 mb-3 max-w-xl">
-            <p id="counter-return-title" class="text-sm font-bold text-ink">Retour de livres</p>
+            <p class="hub-bandeau hub-ret flex-1" style="margin-bottom:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span id="counter-return-title">Retour de livres</span></p>
             <button type="button" onclick="counterReturnDone()" style="touch-action: manipulation;" class="shrink-0 text-xs font-semibold bg-white border border-mango-100 hover:border-brand/40 text-ink/70 rounded-full px-3.5 py-1.5">Usager suivant</button>
           </div>
           <div class="bg-white border border-mango-100 rounded-xl p-4 sm:p-5 shadow-sm max-w-xl">
@@ -4851,6 +4855,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     }
     if (!currentCatalogerId) currentCatalogerId = currentUser.id;
     document.getElementById('connected-agent').textContent = 'Connecté : ' + agentLabel(currentUser.id);
+    if (window.bligoAccessibilite) window.bligoAccessibilite.setUser(currentUser.id);
     renderDraftBooks();
   }
   const agentOptions = id => catalogAgents.map(a => `<option value="${a.id}" ${a.id === id ? 'selected' : ''}>${escapeHtml(a.full_name || 'Agent')}</option>`).join('');
@@ -5947,11 +5952,15 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     event: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M9 14.5l2 2 4-4"/>',
     don: '<path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
   };
+  // Une couleur par action (03/12/2026, demande de Cognac) : classes hub-* de
+  // css/accessibilite.css. Tuile pleine pour l'action principale ou une
+  // commande prête ; action indisponible = cadre en pointillés + « Indisponible ».
   function hubTile(kind, label, sub, onclick, primary = false, disabled = false) {
-    return `<button type="button" ${disabled ? 'disabled' : `onclick="${onclick}"`} ${kind === 'loan' ? 'id="counter-user-confirm-btn"' : ''} style="touch-action: manipulation;"
-      class="text-left rounded-xl p-3.5 flex items-start gap-3 transition active:scale-[0.98] ${disabled ? 'bg-mango-50/50 text-ink/35 cursor-default' : primary ? 'bg-brand text-white' : 'bg-white border border-mango-100 hover:border-brand/40 text-ink'}">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 mt-0.5">${HUB_ICONS[kind]}</svg>
-      <span class="min-w-0"><span class="block text-sm font-bold">${label}</span>${sub ? `<span class="block text-[11px] ${primary ? 'text-white/75' : 'text-ink/50'} mt-0.5">${sub}</span>` : ''}</span>
+    const state = disabled ? 'hub-off' : primary ? 'hub-plein' : '';
+    return `<button type="button" ${disabled ? 'disabled aria-disabled="true"' : `onclick="${onclick}"`} ${kind === 'loan' ? 'id="counter-user-confirm-btn"' : ''} style="touch-action: manipulation;"
+      class="hub-tile hub-${kind} ${state} text-left rounded-xl p-3.5 pl-5 flex items-start gap-3 transition ${disabled ? '' : 'active:scale-[0.98]'}">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="hub-ico shrink-0 mt-0.5">${HUB_ICONS[kind]}</svg>
+      <span class="min-w-0"><span class="block text-sm font-bold">${label}${disabled ? '<span class="hub-badge">Indisponible</span>' : ''}</span>${sub ? `<span class="hub-sous block text-xs mt-0.5">${sub}</span>` : ''}</span>
     </button>`;
   }
   const hubTime = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -5965,10 +5974,11 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
     if (counterHubView === 'pickup') {
       box.innerHTML = `${back}
+        <div class="hub-bandeau hub-pickup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HUB_ICONS.pickup}</svg>Retrait de commande</div>
         <div class="bg-white border border-mango-100 rounded-xl overflow-hidden">
           <div class="flex items-center gap-2 px-4 py-2.5 bg-mango-50">
             <p class="flex-1 text-xs font-bold uppercase tracking-wide text-ink/50">Commande prête · ${readyLeft ? `${readyLeft} à remettre` : 'tout est remis'}</p>
-            ${readyLeft > 1 ? `<button type="button" onclick="counterHubPickupAll()" class="shrink-0 text-xs font-bold bg-brand text-white rounded-full px-3.5 py-1.5">Tout remettre (${readyLeft})</button>` : ''}
+            ${readyLeft > 1 ? `<button type="button" onclick="counterHubPickupAll()" style="background:#B4500A" class="shrink-0 text-xs font-bold text-white rounded-full px-3.5 py-1.5">Tout remettre (${readyLeft})</button>` : ''}
           </div>
           ${ready.map(r => `
             <div class="flex items-center gap-3 px-4 py-3 border-t border-mango-50 ${r.done ? 'bg-mango-50/40' : ''}">
@@ -5977,7 +5987,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
                 <p class="text-xs text-ink/55 truncate">${r.done ? escapeHtml(r.message || 'Prêt enregistré') : escapeHtml(r.books?.author || '')}</p>
               </div>
               ${r.done ? `<span class="shrink-0 text-xs font-bold text-mango-700">✓ Remis</span>`
-                : `<button type="button" onclick="counterHubPickup(${r.id})" class="shrink-0 text-xs font-semibold bg-mango-600 text-white rounded-full px-3.5 py-2">Remettre</button>`}
+                : `<button type="button" onclick="counterHubPickup(${r.id})" style="background:#B4500A" class="shrink-0 text-xs font-semibold text-white rounded-full px-3.5 py-2">Remettre</button>`}
             </div>`).join('')}
         </div>`;
       return;
@@ -5985,6 +5995,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
     if (counterHubView === 'event') {
       box.innerHTML = `${back}
+        <div class="hub-bandeau hub-event"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HUB_ICONS.event}</svg>Participation à un événement</div>
         <p class="text-xs font-bold text-ink/50 uppercase tracking-wide mb-2">Événements d'aujourd'hui</p>
         ${todayEvents.length ? `<div class="flex flex-col gap-2">${todayEvents.map(e => {
           const done = counterPending.checkedIn.has(e.id);
@@ -5994,7 +6005,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
               <p class="text-xs text-ink/55">${hubTime(e.event_date)}${e.title && e.event_type ? ` · ${escapeHtml(e.event_type)}` : ''}</p>
             </div>
             ${done ? `<span class="shrink-0 text-xs font-bold text-mango-700">✓ Présent</span>`
-              : `<button type="button" onclick="counterHubCheckin(${e.id})" class="shrink-0 text-xs font-semibold bg-brand text-white rounded-full px-3.5 py-2">Enregistrer sa présence</button>`}
+              : `<button type="button" onclick="counterHubCheckin(${e.id})" style="background:#6D3FC9" class="shrink-0 text-xs font-semibold text-white rounded-full px-3.5 py-2">Enregistrer sa présence</button>`}
           </div>`;
         }).join('')}</div>`
         : `<p class="text-sm text-ink/55 bg-mango-50 rounded-xl px-4 py-3">Aucun événement aujourd'hui dans ta médiathèque.</p>`}`;
@@ -6006,7 +6017,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       <p class="text-xs font-bold text-ink/50 uppercase tracking-wide mb-2">Que vient faire ${escapeHtml((counterPending.profile.full_name || 'cette personne').split(' ')[0])} ?</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         ${hubTile('loan', 'Emprunter des livres', 'Scanner les livres à prêter', 'confirmCounterUser()', true)}
-        ${hubTile('pickup', 'Retirer sa commande', readyLeft ? `${readyLeft} document${readyLeft > 1 ? 's' : ''} prêt${readyLeft > 1 ? 's' : ''}` : 'Aucune commande prête', "counterHubShow('pickup')", false, !readyLeft)}
+        ${hubTile('pickup', 'Retirer sa commande', readyLeft ? `${readyLeft} document${readyLeft > 1 ? 's' : ''} prêt${readyLeft > 1 ? 's' : ''}` : 'Aucune commande prête', "counterHubShow('pickup')", readyLeft > 0, !readyLeft)}
         ${hubTile('ret', 'Rendre des livres', 'Scanner les livres rendus', 'counterHubReturn()')}
         ${hubTile('event', 'Participer à un événement', todayEvents.length ? `${todayEvents.length} aujourd'hui` : "Aucun événement aujourd'hui", "counterHubShow('event')", false, !todayEvents.length)}
         ${donsOn ? hubTile('don', 'Faire un don de livres', 'Cataloguer les livres donnés', 'counterHubDonation()') : ''}
@@ -13133,5 +13144,42 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     font-family: Arial, Helvetica, sans-serif; font-weight: 800; color: #000; text-align: center; line-height: 1.05; overflow: hidden; }
 </style>
 <script src="js/douchette.js?v=20261203b"></script>
+
+<!-- Affichage : taille du texte et police Luciole, au choix de chaque agent (03/12/2026) -->
+<div id="access-modal" onclick="if (event.target === this) closeAccessModal()" class="hidden fixed inset-0 z-[60] bg-black/40 items-center justify-center p-4">
+  <div class="bg-white w-full max-w-sm rounded-2xl p-5 relative flex flex-col gap-4" role="dialog" aria-modal="true" aria-labelledby="access-modal-title">
+    <button type="button" onclick="closeAccessModal()" aria-label="Fermer" class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center text-ink/60 text-xl">✕</button>
+    <p id="access-modal-title" class="text-base font-bold text-ink">Affichage</p>
+    <p class="text-xs text-ink/60" style="margin-top:-.5rem">Ce réglage est le tien : il revient à chaque connexion sur ce poste, sans changer l'affichage de tes collègues.</p>
+    <div>
+      <p class="access-titre">Taille du texte</p>
+      <div class="access-choix" role="group" aria-label="Taille du texte" data-access="texte">
+        <button type="button" data-val="normal" onclick="setAccess('texte','normal')" style="font-size:14px">Normale</button>
+        <button type="button" data-val="grand" onclick="setAccess('texte','grand')" style="font-size:16px">Grande</button>
+        <button type="button" data-val="tres-grand" onclick="setAccess('texte','tres-grand')" style="font-size:18px">Très grande</button>
+      </div>
+    </div>
+    <div>
+      <p class="access-titre">Police d'écriture</p>
+      <div class="access-choix" role="group" aria-label="Police d'écriture" data-access="police">
+        <button type="button" data-val="standard" onclick="setAccess('police','standard')" style="font-size:14px">Standard</button>
+        <button type="button" data-val="luciole" onclick="setAccess('police','luciole')" style="font-size:14px;font-family:'Luciole',sans-serif">Luciole</button>
+      </div>
+      <p class="text-xs text-ink/60 mt-2" style="margin-left:4px;margin-right:4px">Luciole est une police pensée pour les personnes malvoyantes (luciole-vision.com, licence CC BY).</p>
+    </div>
+  </div>
+</div>
+<script>
+  function showAccess() {
+    var v = window.bligoAccessibilite.get();
+    document.querySelectorAll('#access-modal .access-choix').forEach(function (g) {
+      g.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(v[g.dataset.access] === b.dataset.val)); });
+    });
+  }
+  function setAccess(key, val) { var c = {}; c[key] = val; window.bligoAccessibilite.set(c); showAccess(); }
+  function openAccessModal() { showAccess(); var m = document.getElementById('access-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+  function closeAccessModal() { var m = document.getElementById('access-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAccessModal(); });
+</script>
 </body>
 </html>

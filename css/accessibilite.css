@@ -1,0 +1,110 @@
+/* BliGO - accessibilité (03/12/2026).
+   Demandes de la directrice de la médiathèque de Cognac (formée au RGAA) :
+   1. Contraste : les textes gris clair sur blanc étaient sous le seuil RGAA /
+      WCAG AA (4,5:1). Les textes secondaires (text-ink/25 à /55) passent à 80 %
+      de l'encre (5:1 sur blanc et sur le gris #EEEDF2), /60 à /75 à 85 %.
+   2. Taille du texte au choix de chaque personne (Normale, Grande, Très grande),
+      classes texte-grand / texte-tres-grand posées sur <html> par
+      js/accessibilite.js.
+   3. Police Luciole au choix (classe police-luciole), conçue pour les personnes
+      malvoyantes. Luciole © Laboratoire DIPHE (Université Lumière Lyon 2) et
+      Centre technique régional pour la déficience visuelle, typographies.fr,
+      licence Creative Commons Attribution 4.0 (CC BY 4.0), luciole-vision.com.
+   Chargée après css/bligo.css dans toutes les pages. */
+
+@font-face { font-family: 'Luciole'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/luciole-regular.woff2) format('woff2'); }
+@font-face { font-family: 'Luciole'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/luciole-regular.woff2) format('woff2'); }
+@font-face { font-family: 'Luciole'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/luciole-bold.woff2) format('woff2'); }
+@font-face { font-family: 'Luciole'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/luciole-bold.woff2) format('woff2'); }
+@font-face { font-family: 'Luciole'; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/luciole-bold.woff2) format('woff2'); }
+
+/* 1. Contraste des textes secondaires */
+.text-ink\/25,
+.text-ink\/30,
+.text-ink\/35,
+.text-ink\/40,
+.text-ink\/45,
+.text-ink\/50,
+.text-ink\/55 { color: rgb(var(--color-ink-rgb, 27 75 67) / .8); }
+.text-ink\/60,
+.text-ink\/65,
+.text-ink\/70,
+.text-ink\/75 { color: rgb(var(--color-ink-rgb, 27 75 67) / .85); }
+.hover\:text-ink\/60:hover { color: rgb(var(--color-ink-rgb, 27 75 67) / .85); }
+.disabled\:text-ink\/35:disabled { color: rgb(var(--color-ink-rgb, 27 75 67) / .7); }
+.text-white\/60, .text-white\/70, .text-white\/75 { color: rgb(255 255 255 / .88); }
+.apparence-switch button { color: rgb(27 75 67 / .82); }
+html.dark .apparence-switch button { color: rgb(232 239 236 / .82); }
+
+/* 2. Taille du texte : les tailles en rem suivent la taille de <html>, les
+   tailles fixes en pixels (text-[11px]…) sont agrandies dans la même proportion. */
+html { --bligo-texte: 1; }
+html.texte-grand { --bligo-texte: 1.15; font-size: 115%; }
+html.texte-tres-grand { --bligo-texte: 1.3; font-size: 130%; }
+html.texte-grand .text-\[9px\], html.texte-tres-grand .text-\[9px\] { font-size: calc(9px * var(--bligo-texte)); }
+html.texte-grand .text-\[9\.5px\], html.texte-tres-grand .text-\[9\.5px\] { font-size: calc(9.5px * var(--bligo-texte)); }
+html.texte-grand .text-\[10px\], html.texte-tres-grand .text-\[10px\] { font-size: calc(10px * var(--bligo-texte)); }
+html.texte-grand .text-\[10\.5px\], html.texte-tres-grand .text-\[10\.5px\] { font-size: calc(10.5px * var(--bligo-texte)); }
+html.texte-grand .text-\[11px\], html.texte-tres-grand .text-\[11px\] { font-size: calc(11px * var(--bligo-texte)); }
+html.texte-grand .text-\[11\.5px\], html.texte-tres-grand .text-\[11\.5px\] { font-size: calc(11.5px * var(--bligo-texte)); }
+html.texte-grand .text-\[12px\], html.texte-tres-grand .text-\[12px\] { font-size: calc(12px * var(--bligo-texte)); }
+html.texte-grand .text-\[12\.5px\], html.texte-tres-grand .text-\[12\.5px\] { font-size: calc(12.5px * var(--bligo-texte)); }
+html.texte-grand .text-\[13px\], html.texte-tres-grand .text-\[13px\] { font-size: calc(13px * var(--bligo-texte)); }
+html.texte-grand .text-\[15px\], html.texte-tres-grand .text-\[15px\] { font-size: calc(15px * var(--bligo-texte)); }
+html.texte-grand .apparence-switch button, html.texte-tres-grand .apparence-switch button { font-size: calc(15px * var(--bligo-texte)); }
+
+/* Barre de navigation du bas de l'appli : libellés agrandis un peu seulement,
+   sinon « Réservation » et « Accueil » se touchent sur un petit téléphone. */
+html.texte-grand nav.fixed.bottom-0 .text-\[12px\], html.texte-tres-grand nav.fixed.bottom-0 .text-\[12px\] { font-size: 12.5px; }
+
+/* 3. Police Luciole (le logo BliGO garde sa police) */
+html.police-luciole, html.police-luciole body, html.police-luciole .font-sans,
+html.police-luciole input, html.police-luciole button, html.police-luciole select, html.police-luciole textarea {
+  font-family: 'Luciole', 'Inter', sans-serif;
+}
+html.police-luciole .font-logo { font-family: 'Poppins', sans-serif; }
+
+/* Sélecteurs Taille du texte / Police (profil de l'appli, logiciel agents) */
+.access-choix { display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: #EEEDF2; }
+.access-choix button { flex: 1; padding: 10px 6px; border-radius: 12px; font-weight: 600; color: rgb(27 75 67 / .82); line-height: 1.15; }
+.access-choix button[aria-pressed="true"] { background: #fff; color: #1B4B43; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+html.dark .access-choix { background: var(--sombre-creux, #1f2b29); }
+html.dark .access-choix button { color: rgb(232 239 236 / .82); }
+html.dark .access-choix button[aria-pressed="true"] { background: var(--sombre-carte, #26332f); color: rgb(var(--color-ink-rgb)); box-shadow: none; }
+.access-titre { font-size: 13px; font-weight: 700; color: rgb(var(--color-ink-rgb, 27 75 67) / .85); margin: 0 4px 6px; }
+html.texte-grand .access-titre, html.texte-tres-grand .access-titre { font-size: calc(13px * var(--bligo-texte)); }
+
+
+/* 4. Comptoir : une couleur par action (03/12/2026, demande de Cognac).
+   Après le scan de la carte, chaque action a sa couleur, reprise en bandeau
+   dans l'écran qui suit : l'agent voit d'un coup d'œil ce qu'il est en train
+   de faire. Contrastes du texte >= 4,5:1. Une action indisponible n'est plus
+   grisée pâle : cadre en pointillés, texte lisible, mention « Indisponible ». */
+.hub-tile { --hub: #1B4B43; --hub-fond: #EEF5F3; position: relative; background: var(--hub-fond); border: 2px solid transparent; color: #1B4B43; overflow: hidden; }
+.hub-tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--hub); }
+.hub-tile .hub-ico { color: var(--hub); }
+.hub-tile .hub-sous { color: rgb(27 75 67 / .85); }
+.hub-tile:not(:disabled):hover { border-color: var(--hub); }
+.hub-loan   { --hub: #1B4B43; --hub-fond: #E7F1EE; }
+.hub-pickup { --hub: #B4500A; --hub-fond: #FFF1E2; }
+.hub-ret    { --hub: #1D5FC9; --hub-fond: #EAF2FF; }
+.hub-event  { --hub: #6D3FC9; --hub-fond: #F2EDFF; }
+.hub-don    { --hub: #A3234E; --hub-fond: #FFEEF4; }
+/* Action principale ou commande prête : tuile pleine, impossible à rater. */
+.hub-tile.hub-plein { background: var(--hub); color: #fff; }
+.hub-tile.hub-plein::before { display: none; }
+.hub-tile.hub-plein .hub-ico, .hub-tile.hub-plein .hub-sous { color: #fff; }
+.hub-tile.hub-off { background: #fff; border: 2px dashed #8A9A96; color: rgb(27 75 67 / .78); cursor: default; }
+.hub-tile.hub-off::before { display: none; }
+.hub-tile.hub-off .hub-ico { color: #8A9A96; }
+.hub-tile.hub-off .hub-sous { color: rgb(27 75 67 / .78); }
+.hub-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.hub-off .hub-badge { background: #EEEDF2; color: #3D5A55; }
+.hub-plein .hub-badge { background: #fff; color: var(--hub); }
+/* Bandeau de l'écran ouvert depuis une action */
+.hub-bandeau { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+.hub-bandeau.hub-pickup { background: #B4500A; }
+.hub-bandeau.hub-ret { background: #1D5FC9; }
+.hub-bandeau.hub-event { background: #6D3FC9; }
+html.texte-grand .hub-badge, html.texte-tres-grand .hub-badge { font-size: calc(11px * var(--bligo-texte)); }
+html.texte-grand .hub-bandeau, html.texte-tres-grand .hub-bandeau { font-size: calc(14px * var(--bligo-texte)); }

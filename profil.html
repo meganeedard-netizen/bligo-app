@@ -6,6 +6,8 @@
 <title>BliGO - Profil</title>
 <link rel="stylesheet" href="css/bligo.css?v=20261123b">
 <link rel="stylesheet" href="css/theme-sombre.css?v=20261028">
+<link rel="stylesheet" href="css/accessibilite.css?v=20261203">
+<script src="js/accessibilite.js?v=20261203"></script>
 <script src="js/apparence.js?v=20261029a"></script>
 <link rel="preload" href="css/fonts/inter-latin-1ab1ad.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css?v=20261023">
@@ -211,6 +213,24 @@
     </button>
   </div>
 
+  <!-- Taille du texte et police Luciole, au choix (03/12/2026) -->
+  <div class="mt-5 mx-2">
+    <p class="access-titre">Taille du texte</p>
+    <div class="access-choix" role="group" aria-label="Taille du texte" data-access="texte">
+      <button type="button" data-val="normal" onclick="setAccess('texte','normal')" style="font-size:14px">Normale</button>
+      <button type="button" data-val="grand" onclick="setAccess('texte','grand')" style="font-size:16px">Grande</button>
+      <button type="button" data-val="tres-grand" onclick="setAccess('texte','tres-grand')" style="font-size:18px">Très grande</button>
+    </div>
+  </div>
+  <div class="mt-4 mx-2">
+    <p class="access-titre">Police d'écriture</p>
+    <div class="access-choix" role="group" aria-label="Police d'écriture" data-access="police">
+      <button type="button" data-val="standard" onclick="setAccess('police','standard')" style="font-size:14px">Standard</button>
+      <button type="button" data-val="luciole" onclick="setAccess('police','luciole')" style="font-size:14px;font-family:'Luciole',sans-serif">Luciole</button>
+    </div>
+    <p class="text-xs text-ink/60 mt-2" style="margin-left:4px;margin-right:4px">Luciole est une police pensée pour les personnes malvoyantes (luciole-vision.com, licence CC BY).</p>
+  </div>
+
   <div id="logout-block" class="flex flex-col items-center mt-8">
     <button onclick="logout()" class="border-2 border-mango-100 text-ink/70 rounded-xl px-6 py-2.5 text-sm font-semibold active:scale-[0.98] transition">Se déconnecter</button>
   </div>
@@ -226,6 +246,21 @@
     });
   }
   setApparence(window.bligoApparence.get());
+
+  function showAccess() {
+    var v = window.bligoAccessibilite.get();
+    document.querySelectorAll('.access-choix').forEach(function (g) {
+      g.querySelectorAll('button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(v[g.dataset.access] === b.dataset.val));
+      });
+    });
+  }
+  function setAccess(key, val) {
+    var c = {}; c[key] = val;
+    window.bligoAccessibilite.set(c);
+    showAccess();
+  }
+  showAccess();
 </script>
 
 <!-- Fenêtres du profil (feuilles qui montent du bas) -->
