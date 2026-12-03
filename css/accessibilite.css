@@ -143,3 +143,7 @@ button[onclick^="openOpeningHoursModal"] { min-height: 24px; padding-top: 4px; p
 .bo-kpi.bo-kpi-vide svg { opacity: .45; }
 /* Sur la couleur principale (menu, boutons pleins) : repère blanc */
 .bg-brand :focus-visible, .bg-brand:focus-visible { outline-color: #fff; }
+/* Bouton orange soutenu, texte blanc (« Je m'inscris », agenda, 03/12/2026) :
+   mango-700 est garanti à 4,8:1 avec le blanc, quel que soit le thème. */
+.btn-brique { background: var(--color-mango-700, #A9550D); color: #fff; }
+.btn-brique:hover { background: var(--color-mango-800, #9E4E12); }

@@ -6,7 +6,7 @@
 <title>BliGO · Agenda culturel</title>
 <link rel="stylesheet" href="css/bligo.css?v=20261123b">
 <link rel="stylesheet" href="css/theme-sombre.css?v=20261028">
-<link rel="stylesheet" href="css/accessibilite.css?v=20261203d">
+<link rel="stylesheet" href="css/accessibilite.css?v=20261203e">
 <script src="js/accessibilite.js?v=20261203"></script>
 <script src="js/apparence.js?v=20261029a"></script>
 <link rel="preload" href="css/fonts/inter-latin-1ab1ad.woff2" as="font" type="font/woff2" crossorigin>
@@ -383,7 +383,7 @@
               ${attending
                 ? `<span class="text-xs font-semibold rounded-lg px-2.5 py-1.5 bg-mango-50 text-mango-700 whitespace-nowrap">Inscrit ✓</span>
                    <button data-event-id="${e.id}" class="ics-btn flex items-center gap-1.5 text-xs font-semibold rounded-lg px-2.5 py-1.5 bg-[#EEEDF2] text-ink/70 whitespace-nowrap">${calIcon}Calendrier</button>`
-                : `<button data-event-id="${e.id}" ${full ? 'disabled' : ''} class="rsvp-btn text-xs font-semibold rounded-lg px-3 py-1.5 whitespace-nowrap ${full ? 'bg-[#EEEDF2] text-ink/35' : 'bg-mango-500 text-white shadow-sm'}">${full ? 'Complet' : "Je m'inscris"}</button>`}
+                : `<button data-event-id="${e.id}" ${full ? 'disabled' : ''} class="rsvp-btn text-xs font-semibold rounded-lg px-3 py-1.5 whitespace-nowrap ${full ? 'bg-[#EEEDF2] text-ink/35' : 'btn-brique text-white shadow-sm'}">${full ? 'Complet' : "Je m'inscris"}</button>`}
               <span class="ml-auto text-[10.5px] text-ink/40 whitespace-nowrap">${e.price_cents > 0 ? `<strong class="text-ink/70">${priceLabel(e)}</strong> · ` : ''}${seatsLabel}</span>
             </div>
             ${attending && myPayments[e.id] ? `<p class="text-[11px] font-semibold mt-1.5 ${myPayments[e.id].status === 'paye' ? 'text-mango-700' : 'text-hibiscus-700'}">${myPayments[e.id].status === 'paye' ? 'Payé ✓' : `À régler à l'accueil : ${euros(myPayments[e.id].amount_cents)}`}</p>` : ''}
