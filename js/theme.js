@@ -106,8 +106,9 @@ const CACHE_KEY = 'bligo_theme';
 function setVars(brandHex, accentHex) {
   const root = document.documentElement.style;
   // Fond du menu et des boutons, texte blanc (parfois blanc légèrement
-  // transparent) dessus : 6:1 pour garder de la marge.
-  if (brandHex) brandHex = ensureContrast(brandHex, 6);
+  // transparent, ou bouton du menu éclairci d'un voile blanc) : 7:1 pour
+  // garder de la marge. Vérifié sur les 12 couleurs de la palette le 03/12/2026.
+  if (brandHex) brandHex = ensureContrast(brandHex, 7);
   if (brandHex) root.setProperty('--color-brand', brandHex);
   else root.removeProperty('--color-brand');
   // Même couleur en « r g b » : permet les versions transparentes de Tailwind

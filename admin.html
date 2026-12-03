@@ -1351,6 +1351,7 @@
 
         <h3 class="text-base font-bold text-ink mb-2">Couleur dégradé</h3>
         <p class="text-xs text-ink/55 mb-3">Remplace le dégradé orange/hibiscus par un dégradé dans cette seule couleur. Clique à nouveau sur la couleur choisie pour revenir au dégradé par défaut.</p>
+        <p class="text-xs text-ink/80 rounded-lg px-3 py-2 mb-3" style="background:#EAF2FF">Accessibilité (RGAA) : BliGO vérifie le contraste de chaque couleur. Si une couleur est trop claire pour que le texte reste lisible, elle est un peu foncée automatiquement, dans l'appli comme dans le logiciel.</p>
         <div id="settings-accent-palette" class="grid grid-cols-6 gap-2 max-w-sm  mb-6"></div>
 
         <div class=" flex gap-2">
@@ -1953,7 +1954,7 @@
   import { supabase } from './js/supabaseClient.js?v=20261023';
   import { frError } from './js/ui.js?v=20261023';
   import { ageActuel, resume as resumeDeclaration } from './js/declaration.js?v=20261125a';
-  import { applyCachedTheme, applyCommuneTheme } from './js/theme.js?v=20261203';
+  import { applyCachedTheme, applyCommuneTheme } from './js/theme.js?v=20261203b';
   applyCachedTheme();
   import { GOOGLE_BOOKS_API_KEY } from './js/config.js?v=20261016d';
   import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from './js/vendor/zxing.js?v=0.1.5';
