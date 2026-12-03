@@ -67,7 +67,7 @@ export function frError(error) {
   if (/invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
   if (/load failed|failed to fetch|networkerror|network request failed|fetch failed/i.test(m)) return 'Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.';
   if (/already registered|already been registered|user already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
-  if (/password should be at least|weak password|password is too short/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (/password should be at least|weak password|password is too short/i.test(m)) return 'Le mot de passe doit contenir au moins 8 caractères.';
   if (/same password|different from the old/i.test(m)) return "Le nouveau mot de passe doit être différent de l'ancien.";
   if (/invalid email|unable to validate email|email address .* is invalid/i.test(m)) return "L'adresse e-mail n'est pas valide.";
   if (/rate limit|too many requests|security purposes|after \d+ seconds/i.test(m)) return 'Trop de tentatives. Patiente une minute puis réessaie.';

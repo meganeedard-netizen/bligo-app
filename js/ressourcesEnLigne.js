@@ -1,5 +1,5 @@
 // Ressources numériques (23/11/2026) : accueil et profil de l'appli usager.
-import { showDialog, showSnackbar } from './ui.js?v=20261023';
+import { showDialog, showSnackbar } from './ui.js?v=20261203a';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const DIGITAL_ICONS = { livres: '📚', presse: '📰', autoformation: '🎓', musique: '🎵', cinema: '🎬', jeunesse: '🧸', autre: '🌐' };
 

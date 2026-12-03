@@ -212,11 +212,11 @@
         </div>
         <input type="hidden" id="signup-referral">
         <div class="relative">
-          <input required minlength="6" type="password" id="signup-password" autocomplete="new-password" placeholder="Mot de passe" class="auth-input pr-12">
+          <input required minlength="8" type="password" id="signup-password" autocomplete="new-password" placeholder="Mot de passe (8 caractères min.)" class="auth-input pr-12">
           <button type="button" onclick="togglePasswordVisibility('signup-password', this)" class="pw-toggle-btn absolute right-4 top-1/2 -translate-y-1/2 text-ink/50"></button>
         </div>
         <div class="relative">
-          <input required minlength="6" type="password" id="signup-password-confirm" autocomplete="new-password" placeholder="Confirmation mot de passe" class="auth-input pr-12">
+          <input required minlength="8" type="password" id="signup-password-confirm" autocomplete="new-password" placeholder="Confirmation mot de passe" class="auth-input pr-12">
           <button type="button" onclick="togglePasswordVisibility('signup-password-confirm', this)" class="pw-toggle-btn absolute right-4 top-1/2 -translate-y-1/2 text-ink/50"></button>
         </div>
         <p class="text-xs text-ink/50 text-center leading-relaxed">Un code de vérification va t'être envoyé par e-mail, tu pourras aussi le saisir plus tard. Un agent validera ton compte lors de ton prochain passage (pièce d'identité + justificatif de domicile).</p>
@@ -298,11 +298,11 @@
       <p class="text-xs text-ink/60 text-center leading-relaxed">Saisis le code à 6 chiffres envoyé à <span id="reset-email" class="font-semibold text-ink"></span>, puis ton nouveau mot de passe.</p>
       <input required id="reset-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" class="auth-input text-center text-2xl font-bold tracking-[0.5em]">
       <div class="relative">
-        <input required minlength="6" type="password" id="reset-password" autocomplete="new-password" placeholder="Nouveau mot de passe" class="auth-input pr-12">
+        <input required minlength="8" type="password" id="reset-password" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" class="auth-input pr-12">
         <button type="button" onclick="togglePasswordVisibility('reset-password', this)" aria-label="Afficher le mot de passe" class="pw-toggle-btn absolute right-4 top-1/2 -translate-y-1/2 text-ink/50"></button>
       </div>
       <div class="relative">
-        <input required minlength="6" type="password" id="reset-password-confirm" autocomplete="new-password" placeholder="Confirmation mot de passe" class="auth-input pr-12">
+        <input required minlength="8" type="password" id="reset-password-confirm" autocomplete="new-password" placeholder="Confirmation mot de passe" class="auth-input pr-12">
         <button type="button" onclick="togglePasswordVisibility('reset-password-confirm', this)" aria-label="Afficher le mot de passe" class="pw-toggle-btn absolute right-4 top-1/2 -translate-y-1/2 text-ink/50"></button>
       </div>
       <p id="reset-message" class="text-xs text-center min-h-[16px]"></p>
@@ -350,7 +350,7 @@
 
 <script type="module">
   import { supabase } from './js/supabaseClient.js?v=20261103b';
-  import { frError } from './js/ui.js?v=20261023';
+  import { frError } from './js/ui.js?v=20261203a';
   import { sendVerifyCode, checkVerifyCode, startCooldown, codeWaitSeconds } from './js/verifEmail.js?v=20261103b';
   import { applyCachedTheme } from './js/theme.js?v=20261203b';
   import { monter as monterDeclaration, envoyer as envoyerDeclaration, garder as garderDeclaration } from './js/declaration.js?v=20261203a';
