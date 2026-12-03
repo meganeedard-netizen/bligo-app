@@ -2348,7 +2348,7 @@
       }
     }
     await loadBooks();
-    if (failed) alert(`${done} couverture(s) détectée(s). ${failed} n'ont pas pu être analysées (image inaccessible) - à faire manuellement dans leur fiche.`);
+    if (failed) alert(`${done} couverture(s) détectée(s). ${failed} n'ont pas pu être analysées (image inaccessible) - à faire manuellement dans leur notice.`);
   };
 
 
@@ -4305,7 +4305,7 @@
 
   window.validateAllDrafts = async function (onlyVerified = false) {
     const ids = draftBooks.filter(d => (d.status === 'found' || d.status === 'existing') && draftInLotFilter(d) && (!onlyVerified || d.verified)).map(d => d.localId);
-    if (onlyVerified && !ids.length) { alert('Aucune fiche cochée « vérifiée » dans ce lot.'); return; }
+    if (onlyVerified && !ids.length) { alert('Aucune notice cochée « vérifiée » dans ce lot.'); return; }
     for (const id of ids) {
       // Une erreur : on s'arrête là, sinon la même alerte revient à chaque fiche.
       if (await window.validateDraft(id) === false) break;
@@ -4483,7 +4483,7 @@
     status.textContent = 'Recherche dans Wikidata…';
     let game = null;
     try { game = await fetchGameFromWikidata(name); } catch { game = null; }
-    if (!game) { status.textContent = 'Jeu introuvable dans Wikidata : complète la fiche à la main.'; return; }
+    if (!game) { status.textContent = 'Jeu introuvable dans Wikidata : complète la notice à la main.'; return; }
     const filled = [];
     for (const f of ['players', 'play_duration', 'age_range', 'publisher', 'author', 'cover_url']) {
       if (game[f] && !(draft[f] || '').trim()) { draft[f] = game[f]; filled.push(f); }
@@ -4498,7 +4498,7 @@
 
   function ISSUE_FIELD_MANUAL(d) {
     if (documentTypeKind(d.format) !== 'periodique') return '';
-    return `<label class="text-xs font-semibold text-ink/60 block mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la fiche est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
+    return `<label class="text-xs font-semibold text-ink/60 block mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la notice est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
       <input id="draft-issue-${d.localId}" value="${escapeHtml(d.issue || '')}" oninput="updateDraftField('${d.localId}', 'issue', this.value)" placeholder="Ex. 630, octobre 2026, ou le code L" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">`;
   }
 
@@ -4557,7 +4557,7 @@
       return `
         <div class="bg-white border border-mango-100 rounded-xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-2">
-            <p class="text-[11px] font-bold text-ink/40 uppercase tracking-wide">${isMaterielDraft(d) ? 'Matériel prêté' : isInstrumentDraft(d) ? 'Instrument de musique' : 'Aucune fiche trouvée'}${d.isbn ? ` - ${escapeHtml(d.isbn)}` : ''}</p>
+            <p class="text-[11px] font-bold text-ink/40 uppercase tracking-wide">${isMaterielDraft(d) ? 'Matériel prêté' : isInstrumentDraft(d) ? 'Instrument de musique' : 'Aucune notice trouvée'}${d.isbn ? ` - ${escapeHtml(d.isbn)}` : ''}</p>
             <button onclick="removeDraft('${d.localId}')" class="text-xs text-ink/40 hover:text-ink/60 underline shrink-0">Supprimer</button>
           </div>
 
@@ -4589,15 +4589,15 @@
           <select id="draft-format-${d.localId}" onchange="updateDraftField('${d.localId}', 'format', this.value)" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2 bg-white">
             ${formatOptionsHtml(d.format)}
           </select>
-          ${d.codeLHint ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">Le code L ne permet pas de retrouver le magazine. Scanne plutôt le code-barres du magazine, en 1re ou en 4e de couverture (il commence par 977), pour remplir la fiche automatiquement, ou tape le titre ci-dessus.</p>` : ''}
+          ${d.codeLHint ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">Le code L ne permet pas de retrouver le magazine. Scanne plutôt le code-barres du magazine, en 1re ou en 4e de couverture (il commence par 977), pour remplir la notice automatiquement, ou tape le titre ci-dessus.</p>` : ''}
           ${d.firstIssueHint ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">Premier numéro de ce magazine dans BliGO : scanne son code-barres (1re ou 4e de couverture), ou tape son ISSN dans la recherche (imprimé dans l'ours, la page de la rédaction, ex. « ISSN 0553-2159 631 »). Les numéros suivants se rempliront ensuite avec le titre seul.</p>` : ''}
-          ${d.issnHint ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">ISSN ${escapeHtml(d.issnHint)} introuvable à la BnF : vérifie les chiffres, ou remplis la fiche à la main.</p>` : ''}
+          ${d.issnHint ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">ISSN ${escapeHtml(d.issnHint)} introuvable à la BnF : vérifie les chiffres, ou remplis la notice à la main.</p>` : ''}
           ${ISSUE_FIELD_MANUAL(d)}
           ${GAME_FIELDS_MANUAL(d)}
           ${INSTRUMENT_FIELDS_MANUAL(d)}
           <label class="text-xs font-semibold text-ink/60 block mb-1">Résumé (optionnel)</label>
           <textarea id="draft-summary-${d.localId}" oninput="updateDraftField('${d.localId}', 'summary', this.value)" rows="3" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-3" placeholder="Résumé du 4e de couverture">${escapeHtml(d.summary || '')}</textarea>
-          <button onclick="addManualDraftBook('${d.localId}')" class="w-full bg-mango-600 text-white rounded-lg py-2 text-sm font-semibold">Valider la fiche</button>
+          <button onclick="addManualDraftBook('${d.localId}')" class="w-full bg-mango-600 text-white rounded-lg py-2 text-sm font-semibold">Valider la notice</button>
         </div>`;
     }
 
@@ -4612,7 +4612,7 @@
       return `
         <div class="bg-white border border-mango-100 rounded-xl p-4 shadow-sm">
           <p class="text-[11px] font-bold text-mango-700 uppercase tracking-wide mb-2">Déjà au catalogue - ${totalCopies} exemplaire${totalCopies > 1 ? 's' : ''}</p>
-          ${d.enrichedFields?.length ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">✓ Fiche complétée automatiquement : ${escapeHtml(d.enrichedFields.join(', '))}${book?.shelf_location ? ` · cote ${escapeHtml(book.shelf_location)}` : ''}</p>` : ''}
+          ${d.enrichedFields?.length ? `<p class="text-[11px] text-ink/60 bg-mango-50 rounded-lg px-2.5 py-1.5 mb-2">✓ Notice complétée automatiquement : ${escapeHtml(d.enrichedFields.join(', '))}${book?.shelf_location ? ` · cote ${escapeHtml(book.shelf_location)}` : ''}</p>` : ''}
           <div class="flex gap-3">
             ${coverHtml}
             <div class="flex-1 min-w-0">
@@ -4623,10 +4623,10 @@
           <label class="text-xs font-semibold text-ink/60 block mt-3 mb-1">Nombre d'exemplaires à ajouter</label>
           <input type="number" id="draft-copies-${d.localId}" min="1" value="${d.copyCount || 1}" onchange="updateDraftField('${d.localId}', 'copyCount', this.value)" class="w-24 border border-mango-100 rounded-lg px-2.5 py-1.5 text-sm">
           <div class="flex gap-2 mt-3">
-            <button onclick="validateDraft('${d.localId}')" class="flex-1 bg-mango-600 text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">✓ Ajouter à cette fiche</button>
+            <button onclick="validateDraft('${d.localId}')" class="flex-1 bg-mango-600 text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">✓ Ajouter à cette notice</button>
             <button onclick="removeDraft('${d.localId}')" class="text-xs text-ink/40 hover:text-ink/60 underline shrink-0 px-2">Supprimer</button>
           </div>
-          <button onclick="forceDraftAsNew('${d.localId}')" class="w-full mt-2 text-xs text-ink/40 hover:text-ink/60 underline">C'est une édition différente à part, créer une fiche séparée</button>
+          <button onclick="forceDraftAsNew('${d.localId}')" class="w-full mt-2 text-xs text-ink/40 hover:text-ink/60 underline">C'est une édition différente à part, créer une notice séparée</button>
         </div>`;
     }
 
@@ -4669,12 +4669,12 @@
           <button type="button" onclick="document.getElementById('back-photo-input-${d.localId}').click()" class="w-full mt-3 border border-mango-200 text-mango-700 bg-mango-50 rounded-lg py-2 text-xs font-semibold"><svg class="inline-block align-[-2px] mr-1 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Aucun résumé trouvé : photo du verso pour le remplir</button>
           <p id="cover-ocr-status-${d.localId}" class="text-[11px] text-ink/45 text-center mt-1 min-h-[16px]"></p>`}
 ${documentTypeKind(d.format) === 'periodique' ? `
-          <label class="text-xs font-semibold text-ink/60 block mt-3 mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la fiche est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
+          <label class="text-xs font-semibold text-ink/60 block mt-3 mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la notice est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
           <input id="draft-issue-${d.localId}" value="${escapeHtml(d.issue || '')}" oninput="updateDraftField('${d.localId}', 'issue', this.value)" placeholder="Ex. 630, octobre 2026, ou le code L" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm">
           <p class="text-[10.5px] text-ink/45 mt-1">Tu peux coller le code L de la couverture (« L 13834-630H-F ») : le numéro est extrait tout seul.</p>` : ''}
           <label class="text-xs font-semibold text-ink/60 block mt-3 mb-1">Nombre d'exemplaires</label>
           <input type="number" id="draft-copies-${d.localId}" min="1" value="${d.copyCount || 1}" onchange="updateDraftField('${d.localId}', 'copyCount', this.value)" class="w-24 border border-mango-100 rounded-lg px-2.5 py-1.5 text-sm">
-          <button onclick="toggleDraftVerify('${d.localId}')" class="w-full mt-3 border border-mango-200 text-ink rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition"><svg class="inline-block align-[-2px] mr-1 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Vérifier la fiche</button>
+          <button onclick="toggleDraftVerify('${d.localId}')" class="w-full mt-3 border border-mango-200 text-ink rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition"><svg class="inline-block align-[-2px] mr-1 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Vérifier la notice</button>
         </div>`;
     }
 
@@ -4684,7 +4684,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return `
       <div class="bg-white border border-mango-100 rounded-xl p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <p class="text-[11px] font-bold text-hibiscus-700 uppercase tracking-wide">Vérification de la fiche</p>
+          <p class="text-[11px] font-bold text-hibiscus-700 uppercase tracking-wide">Vérification de la notice</p>
           <button onclick="removeDraft('${d.localId}')" class="text-xs text-ink/40 hover:text-ink/60 underline shrink-0">Supprimer</button>
         </div>
         <div class="flex gap-3 mb-3">
@@ -4799,7 +4799,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         <button type="button" onclick="document.getElementById('back-photo-input-${d.localId}').click()" class="w-full -mt-1 mb-1 border border-mango-200 text-mango-700 bg-mango-50 rounded-lg py-2 text-xs font-semibold"><svg class="inline-block align-[-2px] mr-1 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo du verso pour remplir le résumé</button>
         <p id="cover-ocr-status-${d.localId}" class="text-[11px] text-ink/45 text-center mb-2 min-h-[16px]"></p>`}
 ${documentTypeKind(d.format) === 'periodique' ? `
-          <label class="text-xs font-semibold text-ink/60 block mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la fiche est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
+          <label class="text-xs font-semibold text-ink/60 block mb-1">Numéro du magazine</label>${d.meta?.fromCatalogue ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mb-1.5">Magazine déjà au catalogue : la notice est remplie, vérifie juste le numéro${d.issue ? '' : ' (tape-le ou scanne le petit code à côté du code-barres)'}.</p>` : ''}
           <input id="draft-issue-${d.localId}" value="${escapeHtml(d.issue || '')}" oninput="updateDraftField('${d.localId}', 'issue', this.value)" placeholder="Ex. 630, octobre 2026, ou le code L" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm">
           <p class="text-[10.5px] text-ink/45 mt-1 mb-2">Tu peux coller le code L de la couverture (« L 13834-630H-F ») : le numéro est extrait tout seul.</p>` : ''}
         <label class="text-xs font-semibold text-ink/60 block mb-1">Nombre d'exemplaires</label>
@@ -4807,7 +4807,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
         <div class="flex gap-2">
           <button onclick="toggleDraftVerify('${d.localId}')" class="text-xs font-semibold text-ink/50 hover:text-ink border border-mango-100 rounded-lg px-3 shrink-0">← Retour</button>
-          <button onclick="validateDraft('${d.localId}')" class="flex-1 bg-mango-600 text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">✓ Valider la fiche</button>
+          <button onclick="validateDraft('${d.localId}')" class="flex-1 bg-mango-600 text-white rounded-lg py-2.5 text-sm font-semibold active:scale-[0.98] transition">✓ Valider la notice</button>
         </div>
       </div>`;
   }
@@ -6460,7 +6460,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
             <select id="deposit-method-${i}" class="border border-mango-100 rounded-lg px-2 py-1 text-xs bg-white">${Object.entries(DEPOSIT_METHODS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
             <button onclick="recordDeposit(${i})" style="touch-action: manipulation;" class="bg-brand text-white rounded-full px-3 py-1.5 text-xs font-bold">Caution reçue</button>
           </div>`) : ''}
-      <p>${list.length ? `À remettre avec : <span class="font-semibold text-ink">${escapeHtml(list.join(', '))}</span>` : 'Aucun accessoire sur la fiche.'}</p>
+      <p>${list.length ? `À remettre avec : <span class="font-semibold text-ink">${escapeHtml(list.join(', '))}</span>` : 'Aucun accessoire sur la notice.'}</p>
       ${missing.size ? `<p class="text-orange-700 font-semibold mt-0.5">Déjà manquant : ${escapeHtml([...missing].join(', '))}</p>` : ''}
       ${r.state === 'done' ? `<button onclick="printInstrumentSheet(${i})" style="touch-action: manipulation;" class="mt-2 bg-brand text-white rounded-full px-4 py-2 text-xs font-bold active:scale-[0.98] transition">Imprimer la fiche de prêt</button>` : ''}
     </div>`;
@@ -6999,7 +6999,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   window.openDepotBook = async function (id) {
     if (!books.some(x => x.id === id)) { try { await loadBooks(); } catch (e) {} }
     if (books.some(x => x.id === id)) { openBookDetail(id); return; }
-    alert("La fiche complète de ce document se consulte depuis le catalogue de la médiathèque départementale.");
+    alert("La notice complète de ce document se consulte depuis le catalogue de la médiathèque départementale.");
   };
   function depotCoverHtml(id, title) {
     const m = depotBookMeta[id] || {};
@@ -7613,11 +7613,11 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     // Un instrument se contrôle (accessoires, état) avant d'être rendu.
     const { data: copy } = await supabase.from('book_copies').select('books ( category, accessories )').eq('barcode', barcode).maybeSingle();
     if (copy?.books?.category === 'Instruments'
-      && !await confirmDialog(`Instrument : as-tu vérifié son état et ses accessoires ?\n\n${accessoryList(copy.books.accessories).join(', ') || 'Aucun accessoire sur la fiche.'}\n\nS'il manque quelque chose, passe par Comptoir › Retour pour le noter.`)) return;
+      && !await confirmDialog(`Instrument : as-tu vérifié son état et ses accessoires ?\n\n${accessoryList(copy.books.accessories).join(', ') || 'Aucun accessoire sur la notice.'}\n\nS'il manque quelque chose, passe par Comptoir › Retour pour le noter.`)) return;
     if (copy?.books?.category === 'Matériel') {
       const m = await loadMaterielSettings(true);
       const points = [...accessoryList(copy.books.accessories), ...accessoryList(m?.materiel_return_checklist)];
-      if (!await confirmDialog(`Matériel : as-tu tout vérifié ?\n\n${points.join(', ') || 'Rien à vérifier sur la fiche.'}\n\nS'il manque quelque chose, passe par Comptoir › Retour pour le noter.`)) return;
+      if (!await confirmDialog(`Matériel : as-tu tout vérifié ?\n\n${points.join(', ') || 'Rien à vérifier sur la notice.'}\n\nS'il manque quelque chose, passe par Comptoir › Retour pour le noter.`)) return;
     }
     const { data, error } = await supabase.rpc('scan_return', { p_barcode: barcode, p_condition: null });
     if (error) { alert('Erreur : ' + frError(error)); return; }
@@ -9905,7 +9905,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       // Regroupées côte à côte (par titre+auteur) pour comparer d'un coup d'œil.
       filtered = [...filtered].sort((a, b) => bookDuplicateKey(a).localeCompare(bookDuplicateKey(b)));
       banner.textContent = duplicateGroups.length
-        ? `${duplicateGroups.length} groupe(s) de doublons potentiels - même titre et même auteur sur plusieurs fiches.`
+        ? `${duplicateGroups.length} groupe(s) de doublons potentiels - même titre et même auteur sur plusieurs notices.`
         : `Aucun doublon potentiel détecté dans le catalogue.`;
       banner.classList.remove('hidden');
     } else {
@@ -10725,7 +10725,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           </div>
           <button type="button" onclick="workRenamePrompt(${me.work_id}, ${bookId})" class="text-[11px] font-semibold text-mango-700 underline whitespace-nowrap">Renommer</button>
         </div>
-        <p class="text-[11px] text-ink/60 mt-1 mb-1">Dans l'appli, ces notices forment une seule carte, avec toutes les versions dans la fiche. Une « édition » peut remplacer une autre pour la file d'attente ; une traduction ou une adaptation, non.</p>
+        <p class="text-[11px] text-ink/60 mt-1 mb-1">Dans l'appli, ces notices forment une seule carte, avec toutes les versions réunies. Une « édition » peut remplacer une autre pour la file d'attente ; une traduction ou une adaptation, non.</p>
         ${visibles.map(x => workBookLine(x, bookId)).join('')}
         ${cache > 0 ? `<p class="text-[11px] text-ink/60 pt-2 border-t border-mango-50">+ ${cache} notice${cache > 1 ? 's' : ''} dans d'autres médiathèques</p>` : ''}
         ${(sugg || []).length ? `<div class="mt-3 bg-mango-50 rounded-lg p-3">
