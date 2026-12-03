@@ -85,10 +85,7 @@
       <button type="button" onclick="openQrModal()" class="bg-white rounded-xl p-3 w-fit relative active:scale-95 transition" aria-label="Agrandir le QR code">
         <canvas id="card-qr-canvas" width="160" height="160"></canvas>
       </button>
-      <button type="button" onclick="openQrModal()" class="block bg-white rounded-xl px-3 py-2.5 w-full max-w-[280px] mt-2 relative active:scale-95 transition" aria-label="Agrandir le code-barres">
-        <div id="card-barcode" class="h-14"></div>
-      </button>
-      <p class="text-[10px] text-white/60 mt-2 relative">À présenter à l'accueil. Appuie pour agrandir.</p>
+      <p class="text-[10px] text-white/60 mt-2 relative">À présenter à l'accueil. Appuie pour agrandir ou avoir le code-barres.</p>
     </div>
     <div id="card-pending-block" class="hidden bg-white/15 border border-white/25 rounded-xl px-4 py-6 relative flex flex-col items-center text-center gap-2">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-white/85"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 1.9"/></svg>
@@ -621,7 +618,6 @@
       const { default: QRCode } = await import('./js/vendor/qrcode.js?v=1.5.4');
       const canvas = document.getElementById('card-qr-canvas');
       await QRCode.toCanvas(canvas, profile.subscriber_number, { width: 160, margin: 1, color: { dark: '#1B4B43' } });
-      await drawCardBarcode('card-barcode', profile.subscriber_number);
     } else {
       document.getElementById('card-pending-block').classList.remove('hidden');
     }
@@ -643,7 +639,7 @@
     document.getElementById('qr-modal-number').textContent = number;
   };
 
-  // Code-barres Code 128 sous le QR code (03/12/2026) : lu par les douchettes
+  // Code-barres Code 128 dans la vue agrandie, sous le QR code (03/12/2026) : lu par les douchettes
   // laser des médiathèques, qui ne lisent pas les QR codes.
   async function drawCardBarcode(id, number) {
     const box = document.getElementById(id);
