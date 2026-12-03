@@ -1,6 +1,6 @@
 // Rapport annuel Néoscrib (13/11/2026)
 // Enquête annuelle du ministère de la Culture (Observatoire de la lecture
-// publique), relayée par la bibliothèque départementale. Formulaires 2026 :
+// publique), relayée par la médiathèque départementale. Formulaires 2026 :
 // « rapport très abrégé » (socle minimal) et « rapport basique ».
 // BliGO calcule tout ce qu'il connaît (collections en exemplaires, prêts,
 // usagers, réservations, fréquentation, actions culturelles de l'agenda,
@@ -388,7 +388,7 @@ export async function afficherNeoscrib({ supabase, communeId, year, rapport, con
         ${(typeof sec.note === 'function' ? sec.note(d) : sec.note) ? `<p class="px-4 py-2 text-[11.5px] text-ink/50">${esc(typeof sec.note === 'function' ? sec.note(d) : sec.note)}</p>` : ''}
         ${sec.lignes.map(champ).join('')}
       </div>`).join('')}
-    <p class="text-[11px] text-ink/40">Ces chiffres préparent ta saisie sur neoscrib.culture.gouv.fr (identifiants donnés par ta bibliothèque départementale). L'export reprend les codes dans l'ordre du formulaire.</p>`;
+    <p class="text-[11px] text-ink/40">Ces chiffres préparent ta saisie sur neoscrib.culture.gouv.fr (identifiants donnés par ta médiathèque départementale). L'export reprend les codes dans l'ordre du formulaire.</p>`;
 
   const enregistrer = async (code, val) => {
     const v = String(val ?? '').trim();

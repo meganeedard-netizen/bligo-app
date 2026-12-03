@@ -225,10 +225,10 @@
         Transferts
         <span id="logistics-badge" class="hidden ml-auto bg-white/15 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
       </button>
-      <!-- Prêt à deux niveaux (16/11/2026) : visible seulement dans un réseau avec une bibliothèque départementale. -->
+      <!-- Prêt à deux niveaux (16/11/2026) : visible seulement dans un réseau avec une médiathèque départementale. -->
       <button id="nav-depots-btn" onclick="switchScreen('depots')" style="touch-action: manipulation;" class="hidden agent-nav-btn" data-screen="depots">
         <svg class="nav-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-        Dépôts BDP
+        Dépôts MD
         <span id="depots-badge" class="hidden ml-auto bg-white/15 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
       </button>
       <p class="bo-nav-group">Usagers</p>
@@ -554,7 +554,7 @@
         <!-- Scan / catalogage d'un nouveau livre -->
         <div id="catalogue-scan-view" class="hidden mt-4">
           <button onclick="closeScanView()" style="touch-action: manipulation;" class="text-xs font-semibold text-ink/50 hover:text-ink mb-3">← Retour au catalogue</button>
-          <!-- Dépôt de la bibliothèque départementale (13/11/2026) : ces exemplaires
+          <!-- Dépôt de la médiathèque départementale (13/11/2026) : ces exemplaires
                sont comptés à part dans le rapport Néoscrib (D142-D144, E241). -->
           <!-- Origine des documents (18/11/2026, demande de Mégane) : achat, don ou
                dépôt de la BD, enregistrée sur chaque exemplaire (book_copies.source)
@@ -1823,7 +1823,7 @@
         </div>
         <!-- Rapport annuel Néoscrib (13/11/2026) : codes officiels 2026, calcul auto + saisie du reste. -->
         <p class="text-sm font-bold text-ink mb-1">Rapport annuel Néoscrib</p>
-        <p class="text-xs text-ink/55 mb-3 max-w-3xl">L'enquête annuelle du ministère de la Culture, relayée par ta bibliothèque départementale. Demande-lui quel rapport ta médiathèque doit remplir.</p>
+        <p class="text-xs text-ink/55 mb-3 max-w-3xl">L'enquête annuelle du ministère de la Culture, relayée par ta médiathèque départementale. Demande-lui quel rapport ta médiathèque doit remplir.</p>
         <div class="flex flex-wrap items-center gap-2 mb-4">
           <label class="text-xs font-semibold text-ink/60">Année</label>
           <select id="sigb-stats-year" onchange="loadSigbStats()" class="border border-mango-100 rounded-full px-3 py-1.5 text-xs font-semibold text-ink/70 bg-white"></select>
@@ -6759,10 +6759,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // Livres en attente d'envoi (23/09/2026), gardés en mémoire pour imprimer
   // les étiquettes sans refaire de requête - voir printTransferLabels().
   let pendingOutgoingTransfers = [];
-  // « Navette du samedi 28 novembre » si le réseau a une BDP (prêt à deux niveaux).
+  // « Navette du samedi 28 novembre » si le réseau a une MD (prêt à deux niveaux).
   let navetteLabel = null;
 
-  // Vue réseau pour la BDP (19/11/2026) : tous les transferts en cours entre
+  // Vue réseau pour la MD (19/11/2026) : tous les transferts en cours entre
   // les bibliothèques du réseau (dépôts, retours, réservations), qu'elle soit
   // concernée ou non, + les dernières arrivées.
   async function loadNetworkTransfers() {
@@ -6773,7 +6773,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const { data: libs } = await supabase.from('communes').select('id, name').eq('community_id', me.community_id);
     const ids = (libs || []).map(l => l.id);
     if (!ids.length) { box.classList.add('hidden'); return; }
-    const nameOf = Object.fromEntries((libs || []).map(l => [l.id, l.id === myCommuneId ? 'BDP' : l.name]));
+    const nameOf = Object.fromEntries((libs || []).map(l => [l.id, l.id === myCommuneId ? 'MD' : l.name]));
     const list = `(${ids.join(',')})`;
     const sel = 'id, kind, status, from_commune_id, to_commune_id, requested_at, sent_at, received_at, book_copies ( barcode, books ( title ) )';
     const [{ data: current, error }, { data: recent }] = await Promise.all([
@@ -6783,7 +6783,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         .or(`from_commune_id.in.${list},to_commune_id.in.${list}`).order('received_at', { ascending: false, nullsFirst: false }).limit(8),
     ]);
     if (error) { console.error(error); box.classList.add('hidden'); return; }
-    const kindLabel = k => k === 'depot' ? 'Dépôt BDP' : k === 'depot_retour' ? 'Retour à la BDP' : 'Réservation';
+    const kindLabel = k => k === 'depot' ? 'Dépôt MD' : k === 'depot_retour' ? 'Retour à la MD' : 'Réservation';
     const statusPill = t => t.status === 'in_transit'
       ? `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap bg-[#EEF2FF] text-[#3730A3]">En route depuis le ${frDayMonth(t.sent_at)}</span>`
       : t.status === 'requested'
@@ -6798,7 +6798,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         ${statusPill(t)}
       </div>`;
     const cur = current || [];
-    // Tournée de la navette (19/11/2026) : c'est la BDP qui transporte tout.
+    // Tournée de la navette (19/11/2026) : c'est la MD qui transporte tout.
     // Par arrêt : ce que le chauffeur récupère, ce qu'il livre.
     const stops = {};
     const stop = id => (stops[id] ||= { id, pick: [], drop: [] });
@@ -6830,7 +6830,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
         </div>
         ${stopIds.length ? stopIds.map(id => `
           <div class="px-4 py-3 border-t border-mango-50">
-            <p class="text-sm font-bold text-ink mb-1">${id === myCommuneId ? 'Départ : BDP' : 'Arrêt : ' + escapeHtml(nameOf[id] || '?')}</p>
+            <p class="text-sm font-bold text-ink mb-1">${id === myCommuneId ? 'Départ : MD' : 'Arrêt : ' + escapeHtml(nameOf[id] || '?')}</p>
             ${stops[id].pick.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-mango-700 mt-1">${id === myCommuneId ? 'À charger' : 'À récupérer'} (${stops[id].pick.length})</p>${stops[id].pick.map(t => line(t, t.to_commune_id, 'pour')).join('')}` : ''}
             ${stops[id].drop.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-[#3730A3] mt-1">${id === myCommuneId ? 'À décharger' : 'À livrer'} (${stops[id].drop.length})</p>${stops[id].drop.map(t => line(t, t.from_commune_id, 'vient de')).join('')}` : ''}
           </div>`).join('') : `<p class="text-sm text-ink/40 text-center py-6 px-4">Rien à transporter pour le moment.</p>`}
@@ -6938,10 +6938,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     document.getElementById('print-labels-btn').classList.toggle('hidden', pendingOutgoingTransfers.length === 0);
   }
 
-  // ---------- Dépôts de la bibliothèque départementale (16/11/2026) ----------
-  // Prêt à deux niveaux (demande du Sud Corse) : la BDP dépose ses documents
+  // ---------- Dépôts de la médiathèque départementale (16/11/2026) ----------
+  // Prêt à deux niveaux (demande du Sud Corse) : la MD dépose ses documents
   // dans les bibliothèques communales, qui les prêtent à leurs usagers et les
-  // gardent tant que la BDP n'en demande pas le retour. Toute la logique est
+  // gardent tant que la MD n'en demande pas le retour. Toute la logique est
   // côté base (sql/pret_deux_niveaux_2026-11-16.sql) : depot_overview() donne
   // tout l'écran en une fois, les boutons appellent une fonction chacun.
   let depotsData = null;
@@ -6974,7 +6974,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return `depuis ${m} mois`;
   }
   function depotStatus(d) {
-    if (d.transfer_status === 'in_transit') return { text: 'En route vers la BDP', cls: 'bg-[#EEF2FF] text-[#3730A3]' };
+    if (d.transfer_status === 'in_transit') return { text: 'En route vers la MD', cls: 'bg-[#EEF2FF] text-[#3730A3]' };
     if (d.recall_requested_at) return { text: d.loan_due_at ? `Retour demandé · prêté jusqu'au ${frDayMonth(d.loan_due_at)}` : 'Retour demandé · à renvoyer', cls: 'bg-hibiscus-50 text-hibiscus-700' };
     if (d.loan_due_at || d.copy_status === 'borrowed') return { text: d.loan_due_at ? `Prêté jusqu'au ${frDayMonth(d.loan_due_at)}` : 'Prêté', cls: 'bg-mango-50 text-mango-700' };
     if (d.copy_status === 'reserved') return { text: 'Mis de côté', cls: 'bg-mango-50 text-mango-700' };
@@ -6998,7 +6998,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   window.openDepotBook = async function (id) {
     if (!books.some(x => x.id === id)) { try { await loadBooks(); } catch (e) {} }
     if (books.some(x => x.id === id)) { openBookDetail(id); return; }
-    alert("La fiche complète de ce document se consulte depuis le catalogue de la bibliothèque départementale.");
+    alert("La fiche complète de ce document se consulte depuis le catalogue de la médiathèque départementale.");
   };
   function depotCoverHtml(id, title) {
     const m = depotBookMeta[id] || {};
@@ -7033,7 +7033,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       pts.forEach(l => {
         const n = Number(l.in_depot || 0);
         const html = l.is_bdp
-          ? '<div style="background:#F07F14;color:#fff;border-radius:8px;padding:4px 8px;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)">BDP</div>'
+          ? '<div style="background:#F07F14;color:#fff;border-radius:8px;padding:4px 8px;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)">MD</div>'
           : `<div style="background:#1B4B43;color:#fff;border-radius:999px;min-width:34px;height:34px;display:flex;align-items:center;justify-content:center;font:700 13px sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${n}</div>`;
         const m = L.marker(pos[l.id], { icon: L.divIcon({ html, className: '', iconSize: l.is_bdp ? [40, 26] : [34, 34], iconAnchor: l.is_bdp ? [20, 13] : [17, 17] }) }).addTo(map);
         m.bindTooltip(`${l.name}${l.is_bdp ? '' : ` : ${n} en dépôt, ${Number(l.on_loan || 0)} prêté(s)`}`);
@@ -7089,10 +7089,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       }
     } catch (e) { /* liste affichée sans couverture */ }
     updateDepotsBadge();
-    if (!data.has_bdp) { body.innerHTML = `<p class="text-sm text-ink/50">Pas de bibliothèque départementale dans ce réseau.</p>`; return; }
+    if (!data.has_bdp) { body.innerHTML = `<p class="text-sm text-ink/50">Pas de médiathèque départementale dans ce réseau.</p>`; return; }
     if (data.navette_next_date) navetteLabel = 'Navette du ' + frShortDate(data.navette_next_date);
 
-    document.getElementById('depots-title').textContent = data.is_bdp ? 'Dépôts dans le réseau' : 'Documents de la bibliothèque départementale';
+    document.getElementById('depots-title').textContent = data.is_bdp ? 'Dépôts dans le réseau' : 'Documents de la médiathèque départementale';
     document.getElementById('depots-intro').textContent = data.is_bdp
       ? "Où sont vos documents, les demandes des bibliothèques et les retours à demander."
       : `Les documents de ${data.bdp_name} déposés chez vous restent ici tant qu'elle n'en demande pas le retour.`;
@@ -7127,7 +7127,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           <p class="text-xs text-ink/50 w-full">Les bibliothèques et les usagers voient cette date. Tout ce qui est à envoyer est regroupé dans Transferts.</p>
         </div>`;
     } else {
-      box.innerHTML = `<div class="bg-mango-50 border border-mango-100 rounded-xl px-4 py-3 text-sm text-ink">🚐 Prochaine navette : <strong>${d.navette_next_date ? escapeHtml(frShortDate(d.navette_next_date)) : 'date pas encore fixée par la BDP'}</strong></div>`;
+      box.innerHTML = `<div class="bg-mango-50 border border-mango-100 rounded-xl px-4 py-3 text-sm text-ink">🚐 Prochaine navette : <strong>${d.navette_next_date ? escapeHtml(frShortDate(d.navette_next_date)) : 'date pas encore fixée par la MD'}</strong></div>`;
     }
   }
 
@@ -7166,7 +7166,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
             </div>
             ${r.status === 'recall_sent' ? depotPill({ text: 'Retour demandé, en attente', cls: 'bg-hibiscus-50 text-hibiscus-700' }) : ''}
           </div>
-          <p class="text-[11px] font-bold uppercase tracking-wide text-ink/40 mt-3 mb-1">Où sont les exemplaires de la BDP (à faire revenir pour ${escapeHtml(r.library_name)})</p>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-ink/40 mt-3 mb-1">Où sont les exemplaires de la MD (à faire revenir pour ${escapeHtml(r.library_name)})</p>
           ${(r.candidates || []).length ? r.candidates.map(c => `
             <div class="flex flex-wrap items-center gap-2 py-1.5 border-t border-mango-50">
               <span class="text-sm text-ink font-semibold">${escapeHtml(c.library_name)}</span>
@@ -7188,7 +7188,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       const recalledHere = !d.is_bdp ? d.depots.filter(x => x.recall_requested_at && x.transfer_status !== 'in_transit') : [];
       const html = `
         ${recalledHere.length ? `<div class="bg-hibiscus-50 border border-hibiscus-100 rounded-xl p-4 mb-4">
-          <p class="text-sm font-bold text-hibiscus-700 mb-1">${recalledHere.length} document${recalledHere.length > 1 ? 's' : ''} à rendre à la BDP</p>
+          <p class="text-sm font-bold text-hibiscus-700 mb-1">${recalledHere.length} document${recalledHere.length > 1 ? 's' : ''} à rendre à la MD</p>
           <p class="text-xs text-ink/65">Ils sont dans Transferts, à mettre dans la prochaine navette. Ceux qui sont prêtés repartiront dès leur retour.</p>
         </div>` : ''}
         <input oninput="depotsSearch=this.value; renderDepotsTab(true)" value="${escapeHtml(depotsSearch)}" placeholder="Rechercher un titre, un auteur, un code-barres${d.is_bdp ? ', une bibliothèque' : ''}" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-3" style="font-size:16px">
@@ -7206,7 +7206,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
               ${d.is_bdp ? (x.recall_requested_at
                 ? (x.transfer_status === 'in_transit' ? '' : `<button onclick="depotRecallCancel(${Number(x.copy_id)})" class="bo-btn-sm">Annuler le rappel</button>`)
                 : `<button onclick="depotRecall(${Number(x.copy_id)}, null)" class="bo-btn-sm">Demander le retour</button>`) : ''}
-            </div>`).join('')}`)).join('<div class="h-3"></div>') : card(empty(d.is_bdp ? 'Aucun document en dépôt pour le moment.' : 'Aucun document de la BDP chez vous pour le moment.'))}</div>`;
+            </div>`).join('')}`)).join('<div class="h-3"></div>') : card(empty(d.is_bdp ? 'Aucun document en dépôt pour le moment.' : 'Aucun document de la MD chez vous pour le moment.'))}</div>`;
       if (listOnly) {
         // Recherche : on ne remplace que la liste, le champ garde le focus.
         const tmp = document.createElement('div');
@@ -7227,9 +7227,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       body.innerHTML = `
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           ${tile(libs.length, 'médiathèques desservies')}
-          ${tile(totDepot, 'documents de la BDP en dépôt')}
+          ${tile(totDepot, 'documents de la MD en dépôt')}
           ${tile(totLoan, 'prêtés à des usagers en ce moment')}
-          ${tile(totYear, 'prêts cette année sur le fonds BDP')}
+          ${tile(totYear, 'prêts cette année sur le fonds MD')}
         </div>
         <div class="grid lg:grid-cols-[1.3fr_1fr] gap-4">
           <div class="rounded-2xl overflow-hidden border border-mango-100 shadow-sm"><div id="depots-map" style="height:400px;z-index:0"></div></div>
@@ -7253,7 +7253,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     if (depotsTab === 'ask') {
       body.innerHTML = `
         <div class="bg-white border border-mango-100 rounded-xl p-4 shadow-sm">
-          <p class="text-sm text-ink/65 mb-3">Cherchez dans le catalogue de ${escapeHtml(d.bdp_name)}. Le document arrive avec la prochaine navette et reste chez vous jusqu'à ce que la BDP en demande le retour. Pour un usager, passez plutôt par sa commande dans l'appli.</p>
+          <p class="text-sm text-ink/65 mb-3">Cherchez dans le catalogue de ${escapeHtml(d.bdp_name)}. Le document arrive avec la prochaine navette et reste chez vous jusqu'à ce que la MD en demande le retour. Pour un usager, passez plutôt par sa commande dans l'appli.</p>
           <input id="depot-ask-q" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchBdpCatalogue();}" placeholder="Titre, auteur ou ISBN" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2" style="font-size:16px">
           <button onclick="searchBdpCatalogue()" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold">Rechercher</button>
           <div id="depot-ask-results" class="mt-3"></div>
@@ -7269,9 +7269,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
             <p class="text-sm font-semibold text-ink truncate">${escapeHtml(r.title)}</p>
             <p class="text-xs text-ink/50">${r.for_user ? 'Pour ' + escapeHtml(r.for_user) : 'Pour le fonds'} · le ${frDayMonth(r.created_at)}</p>
           </div>
-          ${depotPill(r.status === 'recall_sent' ? { text: 'La BDP le fait revenir', cls: 'bg-mango-50 text-mango-700' } : { text: 'En attente de la BDP', cls: 'bg-[#F3F4F6] text-ink/60' })}
+          ${depotPill(r.status === 'recall_sent' ? { text: 'La MD le fait revenir', cls: 'bg-mango-50 text-mango-700' } : { text: 'En attente de la MD', cls: 'bg-[#F3F4F6] text-ink/60' })}
           <button onclick="depotRequestCancel(${Number(r.id)})" class="bo-btn-sm">Annuler</button>
-        </div>`).join('')) : card(empty('Aucune demande en attente. Les documents déjà sur les rayons de la BDP arrivent directement par la navette (voir Transferts).'));
+        </div>`).join('')) : card(empty('Aucune demande en attente. Les documents déjà sur les rayons de la MD arrivent directement par la navette (voir Transferts).'));
     }
   }
   window.renderDepotsTab = renderDepotsTab;
@@ -7290,7 +7290,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       <div class="py-2 border-t border-mango-50 flex items-center gap-2">
         <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-ink truncate">${escapeHtml(b.title)}</p><p class="text-xs text-ink/50 truncate">${escapeHtml(b.author || '')}${b.isbn ? ' · ' + escapeHtml(b.isbn) : ''}</p></div>
         <button onclick="depotRequestBook(${Number(b.id)}, this)" class="bg-mango-500 text-white rounded-lg px-3 py-1.5 text-xs font-semibold">Demander</button>
-      </div>`).join('') : `<p class="text-xs text-ink/45">Aucun document trouvé dans le catalogue de la BDP.</p>`;
+      </div>`).join('') : `<p class="text-xs text-ink/45">Aucun document trouvé dans le catalogue de la MD.</p>`;
   };
 
   window.depotRequestBook = async function (bookId, btn) {
@@ -8264,7 +8264,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   function renderCatalogOrigin() {
     const box = document.getElementById('catalog-origin');
     if (!box) return;
-    const CATALOG_ORIGINS = [['purchase', 'D\'un achat'], ['donation', 'D\'un don'], ['depot_bd', 'D\'un dépôt de la bibliothèque départementale']];
+    const CATALOG_ORIGINS = [['purchase', 'D\'un achat'], ['donation', 'D\'un don'], ['depot_bd', 'D\'un dépôt de la médiathèque départementale']];
     const current = donorSession ? 'donation' : window.catalogOrigin;
     if (donorSession) window.depotBdSession = false;
     box.innerHTML = CATALOG_ORIGINS.map(([v, l]) => {
@@ -8278,7 +8278,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       : current === 'donation'
         ? 'Compté comme don dans les statistiques. Pour remercier un inscrit avec des points, passe par le comptoir : scanne sa carte puis « Faire un don de livres ».'
         : current === 'depot_bd'
-          ? 'Documents prêtés par la bibliothèque départementale, comptés à part dans le rapport annuel.'
+          ? 'Documents prêtés par la médiathèque départementale, comptés à part dans le rapport annuel.'
           : 'Compté comme achat dans les statistiques et le rapport annuel.';
   }
 
@@ -8655,7 +8655,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     if (bookIds.length) {
       const { data: copies } = await supabase.from('book_copies').select('id, book_id, barcode, status, source, current_commune_id, owner_commune_id').in('book_id', bookIds);
       (copies || []).forEach(c => { (copiesByBook[c.book_id] ||= []).push(c); });
-      // Où est chaque exemplaire (19/11/2026, demande BDP) : nom de la
+      // Où est chaque exemplaire (19/11/2026, demande MD) : nom de la
       // bibliothèque qui l'a en dépôt + date de retour s'il est prêté.
       try {
         const communeIds = [...new Set((copies || []).flatMap(c => [c.current_commune_id, c.owner_commune_id]).filter(Boolean))];
@@ -10550,7 +10550,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // en ajouter un nouveau ou retirer un exemplaire du fonds. books.available
   // (lu partout côté appli usager) reste à jour tout seul via le trigger
   // sync_book_availability, pas besoin d'y toucher ici.
-  // Lieu d'un exemplaire, en clair : « À la BDP, en rayon », « En dépôt à
+  // Lieu d'un exemplaire, en clair : « À la MD, en rayon », « En dépôt à
   // Monte-Alto · prêté à un usager jusqu'au 3 déc. »… (19/11/2026).
   function copyWhereText(c) {
     const here = c.current_commune_id || c.owner_commune_id;
@@ -10558,7 +10558,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const name = id => copyCommunes[id]?.name || 'une autre bibliothèque';
     let where;
     if (!here) return '';
-    if (here === owner) where = copyCommunes[owner]?.is_bdp ? 'À la BDP' : (owner === myCommuneId ? 'Chez nous' : 'À ' + name(owner));
+    if (here === owner) where = copyCommunes[owner]?.is_bdp ? 'À la MD' : (owner === myCommuneId ? 'Chez nous' : 'À ' + name(owner));
     else if (owner === myCommuneId) where = 'En dépôt à ' + name(here);
     else if (here === myCommuneId) where = 'Chez nous, en dépôt de ' + name(owner);
     else where = 'À ' + name(here);

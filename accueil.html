@@ -667,7 +667,7 @@
       return;
     }
     bdpInfo = bdp;
-    // Même ISBN dans la médiathèque et à la BDP : on garde celui de la médiathèque.
+    // Même ISBN dans la médiathèque et à la MD : on garde celui de la médiathèque.
     const localIsbns = new Set((data || []).filter(b => b.commune_id === cid && b.isbn).map(b => b.isbn));
     books = (data || []).filter(b => !(bdp?.id && b.commune_id === bdp.id && b.isbn && localIsbns.has(b.isbn)));
     documentTypeKinds = Object.fromEntries((types || []).map(t => [t.label, t.kind]));
@@ -1228,7 +1228,7 @@
       ${((b.category === 'Instruments' || b.category === 'Matériel') && b.accessories) ? `<p class="text-[12px] text-ink/60 mt-2">${b.category === 'Matériel' ? '🔌' : '🎒'} Prêté avec : ${escapeHtml(b.accessories.split('\n').join(', '))}</p>` : ''}
       ${b.category === 'Matériel' ? (afficherConditionsMateriel(b), '<p id="modal-materiel-info" class="text-[12px] text-ink/65 bg-mango-50 rounded-lg px-3 py-2 mt-3 hidden"></p>') : ''}
       ${(b.page_count || b.legal_deposit) ? `<p class="text-[11px] text-ink/40 mt-2">${[b.page_count ? `${b.page_count} pages` : '', b.legal_deposit ? `Dépôt légal ${String(b.legal_deposit).replace(/^DL\s*/i, '')}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
-      ${isBdpBook(b) ? `<p class="text-[12px] text-ink/65 bg-mango-50 rounded-lg px-3 py-2 mt-3">🚐 Ce document vient de la bibliothèque départementale. Réserve-le ici : il arrive dans ta Médiathèque Municipale avec la navette, et tu es prévenu dès qu'il est là.</p>` : ''}
+      ${isBdpBook(b) ? `<p class="text-[12px] text-ink/65 bg-mango-50 rounded-lg px-3 py-2 mt-3">🚐 Ce document vient de la médiathèque départementale. Réserve-le ici : il arrive dans ta Médiathèque Municipale avec la navette, et tu es prévenu dès qu'il est là.</p>` : ''}
       ${btnHtml}
     `;
 

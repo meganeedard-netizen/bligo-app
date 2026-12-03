@@ -329,7 +329,7 @@
   }
 
   // Prêt à deux niveaux (16/11/2026) : commandes de documents de la
-  // bibliothèque départementale, qui arrivent avec la navette.
+  // médiathèque départementale, qui arrivent avec la navette.
   let navetteByResa = {};
   let myHomeCommuneId = null;
   async function loadNavetteInfo() {
@@ -449,7 +449,7 @@
         author: book?.author || '',
         coverInitial: book?.cover_initial || book?.title?.[0] || '?',
         coverUrl: book?.cover_url || null,
-        // Document de la BDP : il se retire dans la médiathèque de l'usager.
+        // Document de la MD : il se retire dans la médiathèque de l'usager.
         communeId: (communes.find(c => c.id === book?.commune_id)?.is_bdp && myHomeCommuneId) ? myHomeCommuneId : (book?.commune_id || null),
         navette: navetteByResa[r.id] || null,
         bookId: book?.id || null,
@@ -604,7 +604,7 @@
       if (!n) return '';
       const date = n.navette_date ? new Date(n.navette_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
       const txt = n.etape === 'en_route' ? '🚐 En route dans la navette, il arrive bientôt.'
-        : n.etape === 'attente_bdp' ? `🚐 La bibliothèque départementale fait revenir ce document pour toi${date ? `, il partira avec une prochaine navette` : ''}.`
+        : n.etape === 'attente_bdp' ? `🚐 La médiathèque départementale fait revenir ce document pour toi${date ? `, il partira avec une prochaine navette` : ''}.`
         : `🚐 Il arrive avec la navette${date ? ` du ${date}` : ''}. On te prévient dès qu'il est là.`;
       return `<p class="text-[11px] font-semibold text-amber-800 mt-1">${txt}</p>`;
     };
