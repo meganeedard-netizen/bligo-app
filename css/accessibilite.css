@@ -75,36 +75,38 @@ html.dark .access-choix button[aria-pressed="true"] { background: var(--sombre-c
 html.texte-grand .access-titre, html.texte-tres-grand .access-titre { font-size: calc(13px * var(--bligo-texte)); }
 
 
-/* 4. Comptoir : une couleur par action (03/12/2026, demande de Cognac).
-   Après le scan de la carte, chaque action a sa couleur, reprise en bandeau
-   dans l'écran qui suit : l'agent voit d'un coup d'œil ce qu'il est en train
-   de faire. Contrastes du texte >= 4,5:1. Une action indisponible n'est plus
-   grisée pâle : cadre en pointillés, texte lisible, mention « Indisponible ». */
-.hub-tile { --hub: #1B4B43; --hub-fond: #EEF5F3; position: relative; background: var(--hub-fond); border: 2px solid transparent; color: #1B4B43; overflow: hidden; }
-.hub-tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--hub); }
-.hub-tile .hub-ico { color: var(--hub); }
-.hub-tile .hub-sous { color: rgb(27 75 67 / .85); }
-.hub-tile:not(:disabled):hover { border-color: var(--hub); }
-.hub-loan   { --hub: #1B4B43; --hub-fond: #E7F1EE; }
-.hub-pickup { --hub: #B4500A; --hub-fond: #FFF1E2; }
-.hub-ret    { --hub: #1D5FC9; --hub-fond: #EAF2FF; }
-.hub-event  { --hub: #6D3FC9; --hub-fond: #F2EDFF; }
-.hub-don    { --hub: #A3234E; --hub-fond: #FFEEF4; }
-/* Action principale ou commande prête : tuile pleine, impossible à rater. */
-.hub-tile.hub-plein { background: var(--hub); color: #fff; }
-.hub-tile.hub-plein::before { display: none; }
-.hub-tile.hub-plein .hub-ico, .hub-tile.hub-plein .hub-sous { color: #fff; }
-.hub-tile.hub-off { background: #fff; border: 2px dashed #8A9A96; color: rgb(27 75 67 / .78); cursor: default; }
-.hub-tile.hub-off::before { display: none; }
-.hub-tile.hub-off .hub-ico { color: #8A9A96; }
-.hub-tile.hub-off .hub-sous { color: rgb(27 75 67 / .78); }
-.hub-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+/* 4. Comptoir : une couleur vive par action (03/12/2026, demandes de Cognac
+   puis de Mégane : « des couleurs plus vivantes et sympa »).
+   Tuiles pleines en dégradé, texte foncé (#10302A) : contraste 5:1 à 10:1 sur
+   toutes les couleurs. Le bandeau de l'écran suivant reprend la couleur.
+   Action indisponible : cadre blanc en pointillés + « Indisponible ». */
+.hub-tile { --hub: #7AC943; --hub-clair: #B5E58E; position: relative; background: linear-gradient(135deg, var(--hub) 0%, var(--hub-clair) 100%); border: 0; color: #10302A; box-shadow: 0 2px 6px rgba(16, 48, 42, .12); transition: transform .12s, box-shadow .12s; }
+.hub-tile:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16, 48, 42, .18); }
+.hub-tile .hub-ico { color: #10302A; background: rgba(255, 255, 255, .72); border-radius: 12px; padding: 6px; width: 38px; height: 38px; }
+.hub-tile .hub-sous { color: #10302A; opacity: .9; }
+.hub-loan   { --hub: #7AC943; --hub-clair: #B5E58E; }
+.hub-pickup { --hub: #FF9B2E; --hub-clair: #FFC97A; }
+.hub-ret    { --hub: #5AB8FF; --hub-clair: #A5D9FF; }
+.hub-event  { --hub: #B79CFF; --hub-clair: #DACCFF; }
+.hub-don    { --hub: #FF8FB9; --hub-clair: #FFC4DA; }
+.hub-visit  { --hub: #2FD4C4; --hub-clair: #93EBE1; }
+/* Commande prête : la tuile clignote doucement une fois pour attirer l'œil. */
+.hub-tile.hub-plein { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--hub), 0 6px 16px rgba(16, 48, 42, .18); }
+@media (prefers-reduced-motion: no-preference) {
+  .hub-tile.hub-plein.hub-pickup { animation: hubPulse 1.6s ease-in-out 2; }
+}
+@keyframes hubPulse { 50% { transform: scale(1.025); } }
+.hub-tile.hub-off { background: #fff; border: 2px dashed #8A9A96; color: rgb(27 75 67 / .8); box-shadow: none; cursor: default; }
+.hub-tile.hub-off .hub-ico { background: #F1F3F2; color: #6B7F7A; }
+.hub-tile.hub-off .hub-sous { color: rgb(27 75 67 / .8); opacity: 1; }
+.hub-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 1px; background: #fff; color: #10302A; }
 .hub-off .hub-badge { background: #EEEDF2; color: #3D5A55; }
-.hub-plein .hub-badge { background: #fff; color: var(--hub); }
 /* Bandeau de l'écran ouvert depuis une action */
-.hub-bandeau { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 12px; }
-.hub-bandeau.hub-pickup { background: #B4500A; }
-.hub-bandeau.hub-ret { background: #1D5FC9; }
-.hub-bandeau.hub-event { background: #6D3FC9; }
+.hub-bandeau { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; color: #10302A; font-weight: 700; font-size: 14px; margin-bottom: 12px; background: linear-gradient(135deg, var(--hub) 0%, var(--hub-clair) 100%); }
+/* Choix d'une visite simple */
+.hub-choix { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px; background: #fff; border: 2px solid #CDEFEA; color: #10302A; }
+.hub-choix:hover { border-color: #2FD4C4; background: #F2FCFA; }
+.hub-choix .hub-ico { color: #0F766E; }
+.hub-fait { background: #E6FAF6; border-radius: 12px; padding: 14px; color: #10302A; font-weight: 700; }
 html.texte-grand .hub-badge, html.texte-tres-grand .hub-badge { font-size: calc(11px * var(--bligo-texte)); }
 html.texte-grand .hub-bandeau, html.texte-tres-grand .hub-bandeau { font-size: calc(14px * var(--bligo-texte)); }
