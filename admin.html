@@ -3083,6 +3083,10 @@
     }
   };
 
+  // Utilisés par js/douchette.js (bouton « Scanner à la douchette », 03/12/2026).
+  window.stopCamera = () => stopCamera();
+  window.startDonorSession = (code) => startDonorSession(code);
+
   window.toggleTorch = async function () {
     if (!scanTrack) return;
     try {
@@ -13126,5 +13130,6 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   .spine-label { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-family: Arial, Helvetica, sans-serif; font-weight: 800; color: #000; text-align: center; line-height: 1.05; overflow: hidden; }
 </style>
+<script src="js/douchette.js?v=20261203a"></script>
 </body>
 </html>
