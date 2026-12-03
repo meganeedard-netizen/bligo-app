@@ -368,9 +368,9 @@
   applyCachedTheme();
   import { updateReservationBadge } from './js/navBadge.js?v=20261116a';
   import { showDialog, showSnackbar, frError } from './js/ui.js?v=20261023';
-  import { monter as monterDeclaration, envoyer as envoyerDeclaration, envoyerEnAttente, resume } from './js/declaration.js?v=20261125a';
+  import { monter as monterDeclaration, envoyer as envoyerDeclaration, envoyerEnAttente, resume } from './js/declaration.js?v=20261203a';
   import { isEmailVerified, openVerifyModal } from './js/verifEmail.js?v=20261103b';
-  import { checkPostesUsager } from './js/postesUsager.js?v=20261203a';
+  import { checkPostesUsager } from './js/postesUsager.js?v=20261203b';
   import { loadDigital, digitalRows, bindDigital } from './js/ressourcesEnLigne.js?v=20261123a';
   import { revokeAppleIfNeeded } from './js/connexionSociale.js?v=20261103a';
 
@@ -384,7 +384,7 @@
   // Majeur / mineur, âge, carte famille (25/11/2026) : modifiable tant que la
   // médiathèque n'a pas validé l'inscription, ensuite c'est elle qui change.
   async function setupDeclaration() {
-    const { data: me, error } = await supabase.from('profiles').select('tariff_category, declared_age, declared_on, family_adults, family_children').eq('id', currentUserId).single();
+    const { data: me, error } = await supabase.from('profiles').select('tariff_category, declared_age, declared_on, family_adults, family_children, birth_date').eq('id', currentUserId).single();
     if (error) return;
     const row = document.getElementById('declaration-row');
     row.classList.remove('hidden');

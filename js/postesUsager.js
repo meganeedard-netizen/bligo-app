@@ -45,6 +45,30 @@ function askNewPassword(supabase, pcLogin) {
   });
 }
 
+// Date de naissance manquante (compte créé avant le 03/12/2026) : demandée
+// une fois. « Plus tard » : redemandée dans 7 jours.
+const CLE_PLUS_TARD = 'bligo_naissance_plus_tard';
+function askBirthDate(supabase) {
+  try { if (Date.now() - Number(localStorage.getItem(CLE_PLUS_TARD) || 0) < 7 * 864e5) return Promise.resolve(); } catch (_) {}
+  return new Promise(resolve => {
+    const el = overlay(`
+      <p class="text-base font-bold text-ink">Ta date de naissance</p>
+      <input type="date" id="pu-birth" min="1900-01-01" max="${new Date().toISOString().slice(0, 10)}" class="w-full bg-[#EEEDF2] rounded-xl px-4 py-3 text-base">
+      <p id="pu-msg" class="text-xs text-center min-h-[16px] text-red-600"></p>
+      <button type="button" id="pu-ok" class="w-full bg-brand text-white rounded-xl py-3 text-sm font-semibold">Enregistrer</button>
+      <button type="button" id="pu-later" class="w-full text-sm font-semibold text-ink/50 py-1">Plus tard</button>`);
+    el.querySelector('#pu-later').onclick = () => { try { localStorage.setItem(CLE_PLUS_TARD, String(Date.now())); } catch (_) {} el.remove(); resolve(); };
+    el.querySelector('#pu-ok').onclick = async () => {
+      const v = el.querySelector('#pu-birth').value;
+      const msg = el.querySelector('#pu-msg');
+      if (!v) { msg.textContent = 'Indique ta date de naissance.'; return; }
+      const { error } = await supabase.rpc('set_my_birth_date', { p_birth_date: v });
+      if (error) { msg.textContent = 'Ça n\'a pas marché, réessaie.'; return; }
+      el.remove(); resolve();
+    };
+  });
+}
+
 function askDocuments(supabase, docs) {
   return new Promise(resolve => {
     const blocks = docs.map(d => `
@@ -72,10 +96,11 @@ function askDocuments(supabase, docs) {
 export async function checkPostesUsager(supabase, userId) {
   try {
     const { data: p, error } = await supabase.from('profiles')
-      .select('pc_login, must_change_password, charte_informatique_at, reglement_at, communes ( charte_informatique, reglement_interieur, require_charte_informatique, require_reglement )')
+      .select('pc_login, birth_date, role, must_change_password, charte_informatique_at, reglement_at, communes ( charte_informatique, reglement_interieur, require_charte_informatique, require_reglement )')
       .eq('id', userId).single();
     if (error || !p) return;
     if (p.must_change_password) await askNewPassword(supabase, p.pc_login);
+    if (!p.birth_date && p.role === 'usager') await askBirthDate(supabase);
     const c = p.communes || {};
     const docs = [];
     if (c.require_charte_informatique && c.charte_informatique && !p.charte_informatique_at) docs.push({ key: 'charte', title: 'Charte informatique', text: c.charte_informatique });

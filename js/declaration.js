@@ -1,6 +1,7 @@
-// Majeur / mineur, âge du mineur et carte famille (25/11/2026, demande de
-// Mégane). Même bloc à l'inscription et dans le profil. Âges seulement :
-// ni date de naissance, ni prénom des enfants.
+// Date de naissance et carte famille (25/11/2026, date de naissance ajoutée
+// le 03/12/2026 pour les ordinateurs de la médiathèque). Même bloc à
+// l'inscription et dans le profil. Majeur / mineur et âge en découlent.
+// Enfants de la carte famille : âges seulement.
 const CLE = 'bligo_declaration';
 
 export function ageActuel(age, depuis) {
@@ -23,8 +24,17 @@ export function resume(p) {
   return '';
 }
 
+export function ageDepuisNaissance(iso) {
+  if (!iso) return null;
+  const b = new Date(iso + 'T00:00:00'), n = new Date();
+  let a = n.getFullYear() - b.getFullYear();
+  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
+  return a;
+}
+
 export function monter(box, depart = {}) {
   const etat = {
+    naissance: depart.birth_date || '',
     cat: depart.tariff_category === 'mineur' ? 'mineur' : depart.tariff_category ? 'majeur' : null,
     age: depart.declared_age ?? null,
     famille: depart.tariff_category === 'famille',
@@ -32,16 +42,14 @@ export function monter(box, depart = {}) {
     enfants: depart.family_children?.length ? depart.family_children.map(a => Math.min(17, ageActuel(a, depart.declared_on))) : [null],
   };
   const champ = 'w-full bg-[#EEEDF2] rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-mango-300';
-  const bouton = on => `flex-1 rounded-xl py-3 text-sm font-semibold border ${on ? 'bg-brand text-white border-brand' : 'bg-white text-ink/60 border-mango-100'}`;
   const ages = v => `<option value="" ${v == null ? 'selected' : ''} disabled>Âge</option>` +
     Array.from({ length: 18 }, (_, a) => `<option value="${a}" ${v === a ? 'selected' : ''}>${libelleAge(a)}</option>`).join('');
   function dessiner() {
+    const a = ageDepuisNaissance(etat.naissance);
+    if (a != null && a >= 0) { etat.cat = a < 18 ? 'mineur' : 'majeur'; etat.age = a < 18 ? a : null; }
     box.innerHTML = `
-      <div class="flex gap-2 mb-2">
-        <button type="button" data-cat="majeur" aria-pressed="${etat.cat === 'majeur'}" class="${bouton(etat.cat === 'majeur')}">Majeur</button>
-        <button type="button" data-cat="mineur" aria-pressed="${etat.cat === 'mineur'}" class="${bouton(etat.cat === 'mineur')}">Mineur</button>
-      </div>
-      ${etat.cat === 'mineur' ? `<label class="text-xs font-semibold text-ink/60 block mb-1">Ton âge</label><select data-age class="${champ}">${ages(etat.age)}</select>` : ''}
+      <label class="text-xs font-semibold text-ink/60 block mb-1">Date de naissance</label>
+      <input type="date" data-naissance value="${etat.naissance}" max="${new Date().toISOString().slice(0, 10)}" min="1900-01-01" class="${champ} mb-2">
       ${etat.cat === 'majeur' ? `
         <label class="flex items-center justify-between gap-3 py-2 text-sm font-semibold text-ink cursor-pointer">
           <span>Carte famille<span class="block text-xs font-normal text-ink/50">Un seul compte pour toute la famille</span></span>
@@ -55,9 +63,8 @@ export function monter(box, depart = {}) {
               <select data-nb class="${champ}">${Array.from({ length: 10 }, (_, i) => `<option ${etat.enfants.length === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
           </div>
           <div class="grid grid-cols-2 gap-2">${etat.enfants.map((a, i) => `<div><label class="text-xs font-semibold text-ink/60 block mb-1">Enfant ${i + 1}</label><select data-enfant="${i}" class="${champ}">${ages(a)}</select></div>`).join('')}</div>` : ''}` : ''}`;
-    box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { etat.cat = b.dataset.cat; dessiner(); });
     const sur = (s, f) => { const el = box.querySelector(s); if (el) el.onchange = () => f(el); };
-    sur('[data-age]', el => { etat.age = Number(el.value); });
+    sur('[data-naissance]', el => { etat.naissance = el.value; if (!el.value) etat.cat = null; dessiner(); });
     sur('[data-famille]', el => { etat.famille = el.checked; dessiner(); });
     sur('[data-adultes]', el => { etat.adultes = Number(el.value); });
     sur('[data-nb]', el => { const n = Number(el.value); etat.enfants = Array.from({ length: n }, (_, i) => etat.enfants[i] ?? null); dessiner(); });
@@ -67,11 +74,13 @@ export function monter(box, depart = {}) {
   return {
     // { erreur } ou les paramètres de declare_my_profile.
     lire() {
-      if (!etat.cat) return { erreur: 'Indique si tu es majeur ou mineur.' };
-      if (etat.cat === 'mineur') return etat.age == null ? { erreur: 'Indique ton âge.' } : { valeur: { p_category: 'mineur', p_age: etat.age, p_adults: null, p_children: null } };
-      if (!etat.famille) return { valeur: { p_category: 'majeur', p_age: null, p_adults: null, p_children: null } };
-      if (etat.enfants.some(a => a == null)) return { erreur: 'Indique l\'âge de chaque enfant.' };
-      return { valeur: { p_category: 'famille', p_age: null, p_adults: etat.adultes, p_children: [...etat.enfants] } };
+      const a = ageDepuisNaissance(etat.naissance);
+      if (a == null || a < 0 || a > 120) return { erreur: 'Indique ta date de naissance.' };
+      const n = etat.naissance;
+      if (a < 18) return { valeur: { p_category: 'mineur', p_age: a, p_adults: null, p_children: null, p_birth_date: n } };
+      if (!etat.famille) return { valeur: { p_category: 'majeur', p_age: null, p_adults: null, p_children: null, p_birth_date: n } };
+      if (etat.enfants.some(x => x == null)) return { erreur: 'Indique l\'âge de chaque enfant.' };
+      return { valeur: { p_category: 'famille', p_age: null, p_adults: etat.adultes, p_children: [...etat.enfants], p_birth_date: n } };
     },
   };
 }

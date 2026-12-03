@@ -871,8 +871,12 @@
             <button onclick="closeAddInscritForm()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-mango-50 hover:bg-mango-100 text-ink/50 hover:text-ink flex items-center justify-center text-sm font-bold">✕</button>
             <p class="text-base font-bold text-ink mb-1">Ajouter un inscrit</p>
             <p class="text-xs text-ink/55 mb-4">Pour une personne qui n'a pas l'application - le compte est créé et confirmé immédiatement.</p>
-            <label class="text-xs font-semibold text-ink/60 block mb-1">Nom complet</label>
-            <input id="add-inscrit-name" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-xs font-semibold text-ink/60 block mb-1">Prénom</label>
+              <input id="add-inscrit-first" autocomplete="off" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2"></div>
+              <div><label class="text-xs font-semibold text-ink/60 block mb-1">Nom</label>
+              <input id="add-inscrit-last" autocomplete="off" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2"></div>
+            </div>
             <label class="text-xs font-semibold text-ink/60 block mb-1">E-mail</label>
             <input id="add-inscrit-email" type="email" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
             <label class="text-xs font-semibold text-ink/60 block mb-1">Date de naissance</label>
@@ -1953,7 +1957,7 @@
 <script type="module">
   import { supabase } from './js/supabaseClient.js?v=20261023';
   import { frError } from './js/ui.js?v=20261023';
-  import { ageActuel, resume as resumeDeclaration } from './js/declaration.js?v=20261125a';
+  import { ageActuel, resume as resumeDeclaration } from './js/declaration.js?v=20261203a';
   import { applyCachedTheme, applyCommuneTheme } from './js/theme.js?v=20261203b';
   applyCachedTheme();
   import { GOOGLE_BOOKS_API_KEY } from './js/config.js?v=20261016d';
@@ -7814,7 +7818,8 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   };
 
   window.openAddInscritForm = function () {
-    document.getElementById('add-inscrit-name').value = '';
+    document.getElementById('add-inscrit-first').value = '';
+    document.getElementById('add-inscrit-last').value = '';
     document.getElementById('add-inscrit-email').value = '';
     document.getElementById('add-inscrit-password').value = '';
     document.getElementById('add-inscrit-birth').value = '';
@@ -7842,7 +7847,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   };
 
   window.submitAddInscrit = async function () {
-    const full_name = document.getElementById('add-inscrit-name').value.trim();
+    const first_name = document.getElementById('add-inscrit-first').value.trim();
+    const last_name = document.getElementById('add-inscrit-last').value.trim();
+    const full_name = first_name && last_name ? `${first_name} ${last_name}` : '';
     const email = document.getElementById('add-inscrit-email').value.trim();
     const birth_date = document.getElementById('add-inscrit-birth').value;
     const typedPassword = document.getElementById('add-inscrit-password').value;
@@ -7852,7 +7859,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const age_group = document.getElementById('add-inscrit-age').value;
     const resident = document.getElementById('add-inscrit-resident').value === 'oui';
     if (!full_name || !email || password.length < 8 || !tariff_category || !age_group) {
-      alert('Nom, e-mail, date de naissance (ou mot de passe de 8 caractères minimum), catégorie tarifaire et âge sont obligatoires.');
+      alert('Prénom, nom, e-mail, date de naissance (ou mot de passe de 8 caractères minimum), catégorie tarifaire et âge sont obligatoires.');
       return;
     }
 
@@ -7861,6 +7868,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     });
 
     if (error || !data?.ok) { alert('Erreur : ' + (data?.message || frError(error) || 'échec de la création')); return; }
+    if (data.user_id) await supabase.rpc('update_usager_names', { p_user_id: data.user_id, p_first_name: first_name, p_last_name: last_name });
     if (data.user_id) await supabase.rpc('set_usager_neoscrib', { p_user_id: data.user_id, p_age_group: age_group, p_resident: resident, p_collectivite: false });
     if (data.user_id) {
       const minor = birthDateIsMinor(birth_date);
@@ -8091,7 +8099,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           <div>
             <p class="text-sm font-bold text-ink flex items-center gap-1.5">
               <span id="fiche-usager-name">${escapeHtml(profile.full_name)}</span>
-              <button type="button" onclick="editUsagerName('${profile.id}', '${escapeJsAttr(profile.full_name)}')" style="touch-action: manipulation;" aria-label="Corriger le nom" class="text-ink/30 hover:text-ink/60">✎</button>
+              <button type="button" onclick="editUsagerName('${profile.id}')" style="touch-action: manipulation;" aria-label="Corriger le nom" class="text-ink/30 hover:text-ink/60">✎</button>
             </p>
             <p class="text-xs text-ink/55">${escapeHtml(profile.subscriber_number)} · ${profile.account_type === 'officiel' ? 'Compte officiel' : 'Compte flash'}</p>
           </div>
@@ -8255,16 +8263,16 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // Correction du nom/prénom depuis la fiche usager - utile si l'usager a
   // fait une erreur de saisie à l'inscription, ou si l'agent constate un
   // écart avec la pièce d'identité présentée au retrait de sa commande.
-  window.editUsagerName = async function (userId, currentName) {
-    const newName = await promptDialog('Corriger le nom et prénom :', currentName);
-    if (!newName || !newName.trim() || newName.trim() === currentName) return;
-    const { error } = await supabase.rpc('update_usager_name', { p_user_id: userId, p_full_name: newName.trim() });
+  window.editUsagerName = async function (userId) {
+    const { data: p } = await supabase.from('profiles').select('first_name, last_name').eq('id', userId).maybeSingle();
+    const first = await promptDialog('Prénom :', p?.first_name || '');
+    if (first == null || !first.trim()) return;
+    const last = await promptDialog('Nom :', p?.last_name || '');
+    if (last == null || !last.trim()) return;
+    const { error } = await supabase.rpc('update_usager_names', { p_user_id: userId, p_first_name: first.trim(), p_last_name: last.trim() });
     if (error) { alert('Erreur : ' + frError(error)); return; }
     const nameEl = document.getElementById('fiche-usager-name');
-    if (nameEl) {
-      nameEl.textContent = newName.trim();
-      nameEl.nextElementSibling?.setAttribute('onclick', `editUsagerName('${userId}', '${escapeJsAttr(newName.trim())}')`);
-    }
+    if (nameEl) nameEl.textContent = `${first.trim()} ${last.trim()}`;
   };
 
   // Achat ou don, un document validé reste en statut « À équiper » tant

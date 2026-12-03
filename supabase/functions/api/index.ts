@@ -66,8 +66,8 @@ function usager(u: U) {
       id: u.user_id,
       identifiant: u.pc_login,
       numero_carte: u.subscriber_number,
-      prenom: parts.length > 1 ? parts[0] : null,
-      nom: parts.length > 1 ? parts.slice(1).join(' ') : (parts[0] || null),
+      prenom: u.first_name ?? (parts.length > 1 ? parts[0] : null),
+      nom: u.last_name ?? (parts.length > 1 ? parts.slice(1).join(' ') : (parts[0] || null)),
       nom_complet: u.full_name,
       date_naissance: u.birth_date,
       annee_naissance: u.birth_year ?? (u.birth_date ? Number(String(u.birth_date).slice(0, 4)) : null),
@@ -108,7 +108,10 @@ Deno.serve(async (req) => {
   const find = async (ident: string): Promise<U | null> => {
     const { data } = await db.rpc('api_find_user', { p_ident: ident });
     const u = Array.isArray(data) ? data[0] : null;
-    return u && client.commune_ids.includes(Number(u.commune_id)) ? u : null;
+    if (!u || !client.commune_ids.includes(Number(u.commune_id))) return null;
+    // Prénom et nom séparés (03/12/2026).
+    const { data: n } = await db.from('profiles').select('first_name, last_name').eq('id', u.user_id).maybeSingle();
+    return { ...u, first_name: n?.first_name ?? null, last_name: n?.last_name ?? null };
   };
   let body: U = {};
   if (req.method === 'POST') { try { body = await req.json(); } catch { return err(400, 'json_invalide', 'Corps JSON invalide.'); } }

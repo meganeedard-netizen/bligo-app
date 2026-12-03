@@ -181,7 +181,7 @@
     if (!session) { window.location.href = 'profil.html'; return; }
     user = session.user;
     const { data: profile } = await supabase.from('profiles')
-      .select('full_name, preferred_categories, reading_pace, notifications_enabled, agenda_digest, communes ( name, theme_ink_hex, theme_accent_hex )')
+      .select('full_name, first_name, last_name, preferred_categories, reading_pace, notifications_enabled, agenda_digest, communes ( name, theme_ink_hex, theme_accent_hex )')
       .eq('id', user.id).single();
     applyCommuneTheme(profile?.communes);
 
@@ -189,8 +189,8 @@
     const meta = user.user_metadata || {};
     const full = profile?.full_name && profile.full_name !== 'Nouvel usager' ? profile.full_name : '';
     const [first, ...rest] = full.split(' ');
-    document.getElementById('first-name').value = meta.first_name || first || '';
-    document.getElementById('last-name').value = meta.last_name || rest.join(' ') || '';
+    document.getElementById('first-name').value = profile?.first_name || meta.first_name || first || '';
+    document.getElementById('last-name').value = profile?.last_name || meta.last_name || rest.join(' ') || '';
     bindCounter('first-name', 30);
     bindCounter('last-name', 40);
     document.getElementById('email').textContent = user.email;
@@ -229,6 +229,8 @@
     msg.className = 'text-xs min-h-[16px] mb-1 text-ink/50';
     const payload = {
       full_name: `${firstName} ${lastName}`,
+      first_name: firstName,
+      last_name: lastName,
       preferred_categories: [...selectedCategories],
       notifications_enabled: notifications,
       agenda_digest: agendaDigest,
