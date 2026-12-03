@@ -328,7 +328,7 @@
     <button onclick="closeQrModal()" aria-label="Fermer" class="absolute -top-12 right-0 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-lg font-bold">✕</button>
     <div class="bg-white rounded-2xl p-5">
       <canvas id="qr-modal-canvas" width="280" height="280"></canvas>
-      <div id="qr-modal-barcode" class="h-24 w-[280px] mt-4"></div>
+      <div id="qr-modal-barcode" class="h-24 w-[280px] mt-4 mx-auto"></div>
       <p id="qr-modal-number" class="text-center text-ink font-bold tracking-widest mt-1"></p>
     </div>
   </div>
@@ -648,7 +648,13 @@
     if (!box) return;
     try {
       const { svgCode128, largeurModules } = await import('./js/codeBarres.js?v=20261203a');
-      box.innerHTML = svgCode128(number, largeurModules(number), 40)
+      const modules = largeurModules(number);
+      // Numéro long d'un ancien logiciel : le code s'élargit plutôt que
+      // d'avoir des barres trop fines pour la douchette (1,2 px par module
+      // sur la carte, 1,6 px en grand ; jamais plus large que l'écran).
+      const minPx = box.id === 'qr-modal-barcode' ? 280 : 160;
+      box.style.width = `min(${Math.max(minPx, Math.ceil(modules * (minPx === 280 ? 1.6 : 1.2)))}px, calc(100vw - 4rem))`;
+      box.innerHTML = svgCode128(number, modules, 40)
         .replace(/width="[^"]*mm" height="[^"]*mm"/, 'width="100%" height="100%" preserveAspectRatio="none"');
     } catch (_) { box.innerHTML = ''; }
   }
