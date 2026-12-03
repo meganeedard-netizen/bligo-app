@@ -3995,14 +3995,29 @@
     }
   }
 
+  // Même code scanné 2 fois (03/12/2026, demande de Mégane) : une seule notice
+  // dans le panier, la quantité passe à 2, 3… au lieu d'une notice par
+  // exemplaire à corriger une par une. Magazine (977) : le même code sert à
+  // plusieurs numéros, on demande.
+  const draftCodeKey = v => String(v || '').replace(/[^\dX]/gi, '').toUpperCase();
+  function bumpDraftCopies(draft) {
+    draft.copyCount = Math.max(1, parseInt(draft.copyCount, 10) || 1) + 1;
+    draft.bumpedAt = Date.now();
+    renderDraftBooks();
+    setTimeout(() => { if (draft.bumpedAt && Date.now() - draft.bumpedAt >= 1900) { draft.bumpedAt = null; renderDraftBooks(); } }, 2000);
+  }
+
   async function addDraftFromIsbn(rawCode) {
     const isbn = rawCode.replace(/-/g, '');
-    if (draftBooks.some(d => d.isbn === isbn)) {
-      const isSecondCopy = await confirmDialog(`Ce document (code ${isbn}) est déjà dans les brouillons.\n\nAppuie sur OK si c'est un 2ᵉ exemplaire à ajouter quand même.\nAnnuler si c'est une erreur de scan.`);
-      if (!isSecondCopy) return;
+    const key = draftCodeKey(isbn);
+    const same = key && draftBooks.find(d => !d.saving && d.status !== 'not_found' && (draftCodeKey(d.isbn) === key || draftCodeKey(d.scannedCode) === key));
+    if (same) {
+      if (!key.startsWith('977')) { bumpDraftCopies(same); return; }
+      const sameIssue = await confirmDialog(`Magazine déjà dans le panier.\n\nOK : même numéro (+1 exemplaire)\nAnnuler : autre numéro`);
+      if (sameIssue) { bumpDraftCopies(same); return; }
     }
     const localId = `${Date.now()}-${Math.random()}`;
-    draftBooks.push({ localId, isbn, status: 'loading' });
+    draftBooks.push({ localId, isbn, scannedCode: isbn, status: 'loading', copyCount: 1 });
     renderDraftBooks();
     fillDraftFromIsbn(localId);
   }
@@ -4068,7 +4083,7 @@
       || books.find(b => normalizeKey(b.title) === normalizeKey(meta.title) && normalizeKey(b.author) === normalizeKey(meta.author));
     draft.meta = meta;
     draft.category = meta.category;
-    draft.copyCount = 1;
+    draft.copyCount = Math.max(1, parseInt(draft.copyCount, 10) || 1);
     // Champs dupliqués à plat sur le brouillon (plutôt que dans .meta) pour
     // que la fiche de vérification les édite sans toucher meta tant que
     // l'agent n'a pas cliqué « Valider » - voir validateDraft.
@@ -4239,22 +4254,37 @@
     renderDraftBooks();
   };
 
+  // Un seul enregistrement par notice, même si l'agent clique plusieurs fois
+  // (03/12/2026 : des doublons se créaient faute de retour visible).
   window.validateDraft = async function (localId) {
     const draft = draftBooks.find(d => d.localId === localId);
-    if (!draft) return;
+    if (!draft || draft.saving) return;
+    draft.saving = true;
+    renderDraftBooks();
+    try {
+      const r = await validateDraftNow(draft, localId);
+      if (r === false || draftBooks.includes(draft)) { draft.saving = false; renderDraftBooks(); }
+      return r;
+    } catch (e) {
+      console.error(e);
+      draft.saving = false; renderDraftBooks();
+      alert('Échec, réessaie.');
+      return false;
+    }
+  };
 
+  async function validateDraftNow(draft, localId) {
     if (draft.status === 'existing') {
       const book = books.find(b => b.id === draft.existingBookId);
       if (!book) return;
       const count = Math.max(1, parseInt(draft.copyCount, 10) || 1);
-      let index = (book.copies || []).length;
-      for (let i = 0; i < count; i++) {
-        index += 1;
-        await createCopyForBook(book, book.shelf_location, !!donorSession, index);
-      }
+      const start = (book.copies || []).length;
+      const made = await Promise.all(Array.from({ length: count }, (_, i) => createCopyForBook(book, book.shelf_location, !!donorSession, start + i + 1)));
+      book.copies = [...(book.copies || []), ...made.filter(Boolean)];
       if (donorSession) await maybeRecordDonation(book.id, count);
-      await loadBooks();
       window.removeDraft(localId);
+      draftSavedNotice(book.title, count);
+      loadBooks();
       return;
     }
 
@@ -4293,15 +4323,33 @@
     draft.meta.shelfOverride = (draft.cote || '').trim() || document.getElementById('batch-shelf')?.value.trim() || null;
     draft.meta.onSiteOnly = document.getElementById('batch-onsite-only')?.checked || !!draft.onSiteOnly;
 
-    const inserted = await insertBook(draft.meta);
-    if (!inserted) return false; // échec : la fiche reste dans le panier (23/11/2026)
+    const inserted = await insertBook({ ...draft.meta, reloadInBackground: true });
+    if (!inserted) return false; // échec : la notice reste dans le panier (23/11/2026)
     await rememberBookLot(inserted.id, draft);
     await maybeRecordDonation(inserted.id, draft.meta.copyCount);
     if (draft.issn && documentTypeKind(draft.format) === 'periodique') {
       supabase.rpc('receive_issue_by_issn', { p_issn: draft.issn, p_issue: parseIssueNumber(draft.issue) || null }).then(() => {});
     }
     window.removeDraft(localId);
-  };
+    draftSavedNotice(inserted.title, draft.meta.copyCount);
+  }
+
+  // Confirmation visible après chaque notice enregistrée.
+  function draftSavedNotice(title, count) {
+    let el = document.getElementById('draft-saved-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'draft-saved-toast';
+      el.setAttribute('role', 'status');
+      el.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-50 bg-emerald-700 text-white text-sm font-semibold rounded-full px-5 py-2.5 shadow-lg max-w-[90vw] truncate';
+      document.body.appendChild(el);
+    }
+    const n = Math.max(1, parseInt(count, 10) || 1);
+    el.textContent = `✓ Notice enregistrée${n > 1 ? ` (${n} ex.)` : ''}`;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
 
   window.validateAllDrafts = async function (onlyVerified = false) {
     const ids = draftBooks.filter(d => (d.status === 'found' || d.status === 'existing') && draftInLotFilter(d) && (!onlyVerified || d.verified)).map(d => d.localId);
@@ -4314,9 +4362,17 @@
 
   window.addManualDraftBook = async function (localId) {
     const draft = draftBooks.find(d => d.localId === localId);
-    if (!draft) return;
+    if (!draft || draft.saving) return;
     const rawTitle = (draft.title || '').trim();
     if (!rawTitle) return;
+    draft.saving = true;
+    renderDraftBooks();
+    try { await addManualDraftBookNow(draft, localId, rawTitle); }
+    catch (e) { console.error(e); alert('Échec, réessaie.'); }
+    if (draftBooks.includes(draft)) { draft.saving = false; renderDraftBooks(); }
+  };
+
+  async function addManualDraftBookNow(draft, localId, rawTitle) {
     const title = documentTypeKind(draft.format) === 'periodique' ? titleWithIssue(rawTitle, draft.issue) : rawTitle;
     const author = (draft.author || '').trim() || (isInstrumentDraft(draft) ? 'Marque non précisée' : 'Auteur inconnu');
     const category = draft.category;
@@ -4332,12 +4388,14 @@
       players: (draft.players || '').trim() || null,
       play_duration: (draft.play_duration || '').trim() || null,
       age_range: (draft.age_range || '').trim() || null, ...ageFieldsPayload(draft),
-      ...(isInstrumentDraft(draft) ? { accessories: cleanAccessories(draft.accessories), price_cents: parsePriceCents(draft.price || '') } : {}) });
+      ...(isInstrumentDraft(draft) ? { accessories: cleanAccessories(draft.accessories), price_cents: parsePriceCents(draft.price || '') } : {}),
+      copyCount: Math.max(1, parseInt(draft.copyCount, 10) || 1), reloadInBackground: true });
     if (!inserted) return;
     await rememberBookLot(inserted.id, draft);
-    await maybeRecordDonation(inserted.id, 1);
+    await maybeRecordDonation(inserted.id, Math.max(1, parseInt(draft.copyCount, 10) || 1));
     window.removeDraft(localId);
-  };
+    draftSavedNotice(inserted.title, draft.copyCount);
+  }
 
   // ---------- Jeux de société : aide Wikidata (09/10/2026) ----------
   // Aucune base gratuite ne retrouve un jeu par son code-barres. Wikidata,
@@ -4545,11 +4603,18 @@
   }
 
   function draftCardHtml(d) {
+    if (d.saving) {
+      return `
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 shadow-sm flex items-center gap-3" role="status">
+          <span class="w-5 h-5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin shrink-0"></span>
+          <p class="text-sm text-emerald-800 font-semibold min-w-0 truncate">Enregistrement…</p>
+        </div>`;
+    }
     if (d.status === 'loading') {
       return `
         <div class="bg-white border border-mango-100 rounded-xl p-4 shadow-sm flex items-center gap-3">
           <div class="w-10 h-14 rounded bg-mango-50 shrink-0"></div>
-          <p class="text-sm text-ink/50">Recherche… ${escapeHtml(d.isbn || d.query || '')}</p>
+          <p class="text-sm text-ink/50">Recherche… ${escapeHtml(d.isbn || d.query || '')}${(parseInt(d.copyCount, 10) || 1) > 1 ? ` · <b class="text-mango-700">${parseInt(d.copyCount, 10)} ex.</b>` : ''}</p>
         </div>`;
     }
 
@@ -4835,7 +4900,8 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           <span class="text-ink/40 truncate flex items-center gap-1.5 min-w-0"><select onchange="setDraftCataloger('${d.localId}', this.value)" aria-label="Document ajouté par" class="border border-mango-100 rounded px-1 py-0.5 text-[10.5px] font-semibold text-ink/70 bg-white max-w-[140px]">${agentOptions(d.catalogerId)}</select><span class="truncate">${escapeHtml(d.lot || draftDefaultLot())}</span></span>
           ${d.status === 'found' || d.status === 'existing' ? `<label class="flex items-center gap-1 font-semibold ${d.verified ? 'text-emerald-700' : 'text-ink/45'} shrink-0 cursor-pointer"><input type="checkbox" ${d.verified ? 'checked' : ''} onchange="setDraftVerified('${d.localId}', this.checked)" class="accent-[#059669]"> Vérifiée</label>` : ''}
         </div>
-        ${draftCardHtml(d)}
+        <div class="${d.bumpedAt ? 'ring-2 ring-emerald-500 rounded-xl' : ''}">${draftCardHtml(d)}</div>
+        ${d.bumpedAt ? `<p class="text-[11px] font-bold text-emerald-700 px-1 mt-1">+1 exemplaire (${parseInt(d.copyCount, 10)})</p>` : ''}
       </div>`).join('');
     scheduleDraftBasketSync();
   };
@@ -4936,6 +5002,22 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     }
   }
 
+  // Notices en double déjà dans le panier (même code, hors magazines) :
+  // regroupées en une seule, quantités additionnées (03/12/2026).
+  function mergeDuplicateDrafts() {
+    const seen = new Map();
+    for (const d of [...draftBooks]) {
+      const key = draftCodeKey(d.isbn);
+      if (!key || key.startsWith('977') || !['found', 'existing'].includes(d.status)) continue;
+      const first = seen.get(key);
+      if (!first) { seen.set(key, d); continue; }
+      if (first.status !== d.status) continue;
+      first.copyCount = (parseInt(first.copyCount, 10) || 1) + (parseInt(d.copyCount, 10) || 1);
+      draftBooks = draftBooks.filter(x => x !== d);
+      deleteDraftFromBasket(d.localId);
+    }
+  }
+
   function deleteDraftFromBasket(localId) {
     draftDeletedIds.add(localId);
     scheduleDraftBasketSync();
@@ -4949,8 +5031,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     if (error || !data?.length) { loadTeamBaskets(); return; }
     for (const row of data) {
       if (draftBooks.some(d => d.localId === row.local_id)) continue;
-      draftBooks.push({ ...row.data, localId: row.local_id, lot: row.lot, verified: row.verified });
+      draftBooks.push({ ...row.data, localId: row.local_id, lot: row.lot, verified: row.verified, saving: false, bumpedAt: null });
     }
+    mergeDuplicateDrafts();
     renderDraftBooks();
     loadTeamBaskets();
   }
@@ -8193,7 +8276,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0') || 0) : null;
   }
 
-  async function insertBook({ accessories = null, audience = null, age_rating = null, min_age = null, platform = null, players = null, play_duration = null, age_range = null, price_cents = null, title, author, category = null, summary = null, cover_url = null, isbn = null, dewey = null, publisher = null, published_date = null, page_count = null, language = null, format = null, legal_deposit = null, printer = null, binding = null, dimensions = null, illustrations = null, collection = null, series_name = null, series_number = null, contents = null, subjects = null, translator = null, illustrator = null, authorKey = null, copyCount = 1, shelfOverride = null, onSiteOnly = false, copyBarcodes = null }) {
+  async function insertBook({ accessories = null, audience = null, age_rating = null, min_age = null, platform = null, players = null, play_duration = null, age_range = null, price_cents = null, title, author, category = null, summary = null, cover_url = null, isbn = null, dewey = null, publisher = null, published_date = null, page_count = null, language = null, format = null, legal_deposit = null, printer = null, binding = null, dimensions = null, illustrations = null, collection = null, series_name = null, series_number = null, contents = null, subjects = null, translator = null, illustrator = null, authorKey = null, copyCount = 1, shelfOverride = null, onSiteOnly = false, copyBarcodes = null, reloadInBackground = false }) {
     const fromDonation = !!donorSession;
     const cote = shelfOverride || suggestCote(category, author, dewey, { format, authorKey, title });
     // Champs de fiche ajoutés le 07/10/2026 : envoyés seulement s'ils sont
@@ -8235,12 +8318,18 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     }
     // Certaines médiathèques ont plusieurs exemplaires du même titre : un
     // code-barres provisoire distinct par exemplaire (BLIGO-000123, -2, -3…).
-    const firstCopy = await createCopyForBook(data, cote, fromDonation, 1, copyBarcodes?.[0]);
-    for (let i = 2; i <= Math.max(1, copyCount); i++) {
-      await createCopyForBook(data, cote, fromDonation, i, copyBarcodes?.[i - 1]);
+    const made = await Promise.all(Array.from({ length: Math.max(1, copyCount) },
+      (_, i) => createCopyForBook(data, cote, fromDonation, i + 1, copyBarcodes?.[i])));
+    data.copy_barcode = made[0]?.barcode || null;
+    if (reloadInBackground) {
+      // Catalogage : la notice est tout de suite connue (scan suivant du même
+      // document = exemplaire en plus), la liste complète se recharge derrière.
+      data.copies = made.filter(Boolean);
+      books.unshift(data);
+      loadBooks();
+    } else {
+      await loadBooks();
     }
-    data.copy_barcode = firstCopy?.barcode || null;
-    await loadBooks();
     return data;
   }
 

@@ -80,8 +80,7 @@
     </div>
     <p id="card-subtitle" class="text-[11px] text-white/70 relative mb-4">Médiathèque de Val-Fleuri</p>
     <p id="card-name" class="text-lg font-bold relative"></p>
-    <p id="card-number" class="text-xs text-white/70 relative"></p>
-    <p id="card-pc-login" class="text-xs text-white/85 relative mb-4"></p>
+    <p id="card-number" class="text-xs text-white/70 relative mb-4"></p>
     <div id="card-qr-block" class="hidden">
       <button type="button" onclick="openQrModal()" class="bg-white rounded-xl p-3 w-fit relative active:scale-95 transition" aria-label="Agrandir le QR code">
         <canvas id="card-qr-canvas" width="160" height="160"></canvas>
@@ -548,10 +547,6 @@
     const fullName = profile?.full_name && profile.full_name !== 'Nouvel usager' ? profile.full_name : '';
     document.getElementById('card-name').textContent = fullName;
     document.getElementById('card-number').textContent = profile?.subscriber_number ? `N° abonné ${profile.subscriber_number}` : '';
-    // Identifiant court pour les ordinateurs de la médiathèque (01/12/2026).
-    supabase.from('profiles').select('pc_login').eq('id', currentUser.id).single().then(({ data }) => {
-      if (data?.pc_login) document.getElementById('card-pc-login').textContent = 'C\'est aussi ton identifiant sur les ordinateurs de la médiathèque.';
-    });
     checkPostesUsager(supabase, currentUser.id);
     shareRefCode = profile?.subscriber_number || '';
     // Tout part en même temps, et la page s'affiche quand tout est prêt
