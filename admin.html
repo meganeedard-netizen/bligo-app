@@ -303,7 +303,7 @@
             <p id="counter-card-camera-hint" class="text-[11px] text-ink/45 text-center mb-2 h-4"></p>
             <div id="counter-card-camera-slot" class="mb-2"></div>
             <label for="counter-card-input" class="text-xs font-semibold text-ink/60 block mb-1">Ou chercher par nom, prénom ou numéro d'abonné</label>
-            <input id="counter-card-input" type="text" autocomplete="off" placeholder="Ex. Prieto, Mégane ou VF-2026-00012"
+            <input id="counter-card-input" type="text" autocomplete="off" placeholder="Ex. Prieto, Mégane ou CLA482615"
               oninput="renderCounterSuggestions(this.value)"
               onkeydown="if(event.key==='Enter'){event.preventDefault(); counterCardEnter(this.value);}"
               style="font-size: 16px;"
@@ -1475,8 +1475,14 @@
         </div>
         <div>
         <h2 class="text-lg font-bold text-ink mb-1 flex items-center gap-3"><span class="w-10 h-10 text-brand flex items-center justify-center shrink-0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg></span>Chartes et ordinateurs</h2>
-        <p class="text-sm text-ink/55 mb-4">Textes que l'usager accepte à l'inscription. Chaque usager a un identifiant de 6 chiffres pour les ordinateurs de la médiathèque, visible sur sa fiche et dans son appli.</p>
+        <p class="text-sm text-ink/55 mb-4">Textes que l'usager accepte à l'inscription. Le numéro de carte de l'usager (3 lettres + 6 chiffres) sert aussi d'identifiant sur les ordinateurs de la médiathèque.</p>
         <div class="bg-white rounded-2xl border border-mango-100 p-4">
+          <label class="text-[11px] font-semibold text-ink/60 block mb-1">Lettres des numéros de carte</label>
+          <div class="flex items-center gap-2 mb-1">
+            <input id="doc-card-prefix" maxlength="3" autocapitalize="characters" placeholder="CLA" class="w-20 border border-mango-100 rounded-lg px-2 py-1.5 text-sm font-bold uppercase tracking-wider">
+            <span id="doc-card-example" class="text-xs text-ink/55"></span>
+          </div>
+          <p class="text-[10.5px] text-ink/45 mb-3">3 lettres, sans accent. Ne change que les nouvelles cartes : les numéros déjà donnés restent les mêmes.</p>
           <label class="text-[11px] font-semibold text-ink/60 block mb-1">Charte informatique (ordinateurs, Internet, wifi)</label>
           <textarea id="doc-charte" rows="4" class="w-full border border-mango-100 rounded-lg px-2 py-1.5 text-sm mb-1"></textarea>
           <label class="flex items-center gap-2 text-xs text-ink/70 mb-3"><input type="checkbox" id="doc-require-charte" class="accent-[#F7901E]"> L'usager doit l'accepter</label>
@@ -8070,7 +8076,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
     box.innerHTML = `
       <div class="px-4 py-2.5 border-b border-mango-50 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span class="flex items-center gap-2"><span class="text-ink/50">Identifiant ordinateurs :</span><span class="font-bold text-ink tracking-wider text-sm">${escapeHtml((data.pc_login || '').replace(/(\d{3})(\d{3})/, '$1 $2'))}</span></span>
+        <span class="flex items-center gap-2"><span class="text-ink/50">Identifiant ordinateurs (= n° de carte) :</span><span class="font-bold text-ink tracking-wider text-sm">${escapeHtml(data.pc_login || '')}</span></span>
         <span class="flex items-center gap-2"><span class="text-ink/50">Date de naissance :</span><input type="date" id="fiche-birth-date" max="${new Date().toISOString().slice(0, 10)}" value="${data.birth_date || ''}" onchange="saveUsagerPostes('${profile.id}')" class="border ${data.birth_date ? 'border-mango-100' : 'border-hibiscus-300'} rounded-full px-2 py-0.5 text-[11px] font-semibold text-ink/70 bg-white"></span>
         <label class="flex items-center gap-1.5 text-ink/60"><input type="checkbox" id="fiche-charte" onchange="saveUsagerPostes('${profile.id}')" ${data.charte_informatique_at ? 'checked' : ''} class="accent-[#F7901E]"> Charte informatique signée${data.charte_informatique_at ? ` <span class="text-ink/40">(${fmt(data.charte_informatique_at)})</span>` : ''}</label>
         <label class="flex items-center gap-1.5 text-ink/60"><input type="checkbox" id="fiche-reglement" onchange="saveUsagerPostes('${profile.id}')" ${data.reglement_at ? 'checked' : ''} class="accent-[#F7901E]"> Règlement intérieur accepté${data.reglement_at ? ` <span class="text-ink/40">(${fmt(data.reglement_at)})</span>` : ''}</label>
@@ -9043,6 +9049,12 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   }
 
   window.saveCommuneDocuments = async function () {
+    const prefix = document.getElementById('doc-card-prefix').value.trim().toUpperCase();
+    if (prefix) {
+      const { error: prefixError } = await supabase.rpc('update_commune_card_prefix', { p_commune_id: myCommuneId, p_prefix: prefix });
+      if (prefixError) { alert('Erreur : ' + frError(prefixError)); return; }
+      document.getElementById('doc-card-example').textContent = `Exemple : ${prefix}482615`;
+    }
     const { error } = await supabase.rpc('update_commune_documents', {
       p_commune_id: myCommuneId,
       p_charte: document.getElementById('doc-charte').value,
@@ -9086,6 +9098,8 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       document.getElementById('materiel-checklist').value = commune.materiel_return_checklist ?? '';
       document.getElementById('materiel-charter').value = commune.materiel_charter || '';
       document.getElementById('doc-charte').value = commune.charte_informatique || '';
+      document.getElementById('doc-card-prefix').value = commune.card_prefix || '';
+      document.getElementById('doc-card-example').textContent = commune.card_prefix ? `Exemple : ${commune.card_prefix}482615` : '';
       document.getElementById('doc-reglement').value = commune.reglement_interieur || '';
       document.getElementById('doc-require-charte').checked = !!commune.require_charte_informatique;
       document.getElementById('doc-require-reglement').checked = !!commune.require_reglement;

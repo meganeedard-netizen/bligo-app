@@ -1,7 +1,7 @@
 // BliGO - Appli usager : mot de passe provisoire et chartes (01/12/2026).
 // 1. Mot de passe provisoire (date de naissance donnée au comptoir) : l'usager
 //    choisit le sien avant de continuer. Le même sert aux ordinateurs de la
-//    médiathèque (Neos), avec son identifiant de 6 chiffres.
+//    médiathèque (Neos), avec son numéro de carte (3 lettres + 6 chiffres).
 // 2. Charte informatique / règlement intérieur exigés par sa médiathèque et pas
 //    encore acceptés : affichés une fois, à accepter.
 // Ne bloque jamais l'appli en cas d'erreur réseau ou de SQL pas encore passé.
@@ -22,7 +22,7 @@ function askNewPassword(supabase, pcLogin) {
   return new Promise(resolve => {
     const el = overlay(`
       <p class="text-base font-bold text-ink">Choisis ton mot de passe</p>
-      <p class="text-sm text-ink/70">Ton mot de passe actuel est provisoire (ta date de naissance). Choisis le tien : il servira dans l'appli et sur les ordinateurs de la médiathèque${pcLogin ? `, avec ton identifiant <b>${esc(pcLogin.replace(/(\d{3})(\d{3})/, '$1 $2'))}</b>` : ''}.</p>
+      <p class="text-sm text-ink/70">Ton mot de passe actuel est provisoire (ta date de naissance). Choisis le tien : il servira dans l'appli et sur les ordinateurs de la médiathèque${pcLogin ? `, avec ton numéro de carte <b>${esc(pcLogin)}</b>` : ''}.</p>
       <input type="password" id="pu-pwd" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères minimum)" class="w-full bg-[#EEEDF2] rounded-xl px-4 py-3 text-base">
       <input type="password" id="pu-pwd2" minlength="8" autocomplete="new-password" placeholder="Confirmation" class="w-full bg-[#EEEDF2] rounded-xl px-4 py-3 text-base">
       <p id="pu-msg" class="text-xs text-center min-h-[16px] text-red-600"></p>

@@ -368,7 +368,7 @@
   import { showDialog, showSnackbar, frError } from './js/ui.js?v=20261023';
   import { monter as monterDeclaration, envoyer as envoyerDeclaration, envoyerEnAttente, resume } from './js/declaration.js?v=20261125a';
   import { isEmailVerified, openVerifyModal } from './js/verifEmail.js?v=20261103b';
-  import { checkPostesUsager } from './js/postesUsager.js?v=20261201a';
+  import { checkPostesUsager } from './js/postesUsager.js?v=20261203a';
   import { loadDigital, digitalRows, bindDigital } from './js/ressourcesEnLigne.js?v=20261123a';
   import { revokeAppleIfNeeded } from './js/connexionSociale.js?v=20261103a';
 
@@ -550,7 +550,7 @@
     document.getElementById('card-number').textContent = profile?.subscriber_number ? `N° abonné ${profile.subscriber_number}` : '';
     // Identifiant court pour les ordinateurs de la médiathèque (01/12/2026).
     supabase.from('profiles').select('pc_login').eq('id', currentUser.id).single().then(({ data }) => {
-      if (data?.pc_login) document.getElementById('card-pc-login').innerHTML = `Identifiant ordinateurs : <b class="text-white text-sm tracking-wider">${data.pc_login.replace(/(\d{3})(\d{3})/, '$1 $2')}</b>`;
+      if (data?.pc_login) document.getElementById('card-pc-login').textContent = 'C\'est aussi ton identifiant sur les ordinateurs de la médiathèque.';
     });
     checkPostesUsager(supabase, currentUser.id);
     shareRefCode = profile?.subscriber_number || '';

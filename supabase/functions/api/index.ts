@@ -7,7 +7,7 @@
 //   POST /v1/mot-de-passe          -> { identifiant, mot_de_passe_actuel, nouveau_mot_de_passe }
 // Accès : en-tête X-API-Key (clé propre à chaque partenaire, limitée à ses
 // médiathèques, adresses IP filtrables). Déployée sans vérification JWT.
-// L'identifiant peut être l'identifiant court (6 chiffres), le n° de carte ou l'e-mail.
+// L'identifiant peut être le n° de carte (3 lettres + 6 chiffres, ex. CLA482615) ou l'e-mail.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
