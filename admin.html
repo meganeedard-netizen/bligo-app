@@ -1332,7 +1332,7 @@
         <p class="text-sm text-ink/55 mb-6">Réservé à la direction. Apparence, tarifs, horaires et règles de ta médiathèque.</p>
 
         <div class="grid lg:grid-cols-[200px_1fr] gap-6 items-start">
-          <nav class="flex lg:flex-col gap-1 overflow-x-auto lg:sticky lg:top-20"><button type="button" onclick="showSettingsTab('apparence')" data-settings-tab="apparence" class="settings-tab-btn">Apparence</button><button type="button" onclick="showSettingsTab('tarifs')" data-settings-tab="tarifs" class="settings-tab-btn">Tarifs et conditions</button><button type="button" onclick="showSettingsTab('horaires')" data-settings-tab="horaires" class="settings-tab-btn">Adresse et horaires</button><button type="button" onclick="showSettingsTab('ressources')" data-settings-tab="ressources" class="settings-tab-btn">Ressources numériques</button><button type="button" onclick="showSettingsTab('cotes')" data-settings-tab="cotes" class="settings-tab-btn">Règles de cote</button><button type="button" onclick="showSettingsTab('codesbarres')" data-settings-tab="codesbarres" class="settings-tab-btn">Codes-barres</button><button type="button" onclick="showSettingsTab('types')" data-settings-tab="types" class="settings-tab-btn">Types de documents</button><button type="button" onclick="showSettingsTab('donnees')" data-settings-tab="donnees" class="settings-tab-btn">Données et export</button></nav>
+          <nav class="flex lg:flex-col gap-1 overflow-x-auto lg:sticky lg:top-20"><button type="button" onclick="showSettingsTab('apparence')" data-settings-tab="apparence" class="settings-tab-btn">Apparence</button><button type="button" onclick="showSettingsTab('tarifs')" data-settings-tab="tarifs" class="settings-tab-btn">Tarifs et conditions</button><button type="button" onclick="showSettingsTab('horaires')" data-settings-tab="horaires" class="settings-tab-btn">Adresse et horaires</button><button type="button" onclick="showSettingsTab('ressources')" data-settings-tab="ressources" class="settings-tab-btn">Ressources numériques</button><button type="button" onclick="showSettingsTab('cotes')" data-settings-tab="cotes" class="settings-tab-btn">Règles de cote</button><button type="button" onclick="showSettingsTab('codesbarres')" data-settings-tab="codesbarres" class="settings-tab-btn">Codes-barres</button><button type="button" onclick="showSettingsTab('types')" data-settings-tab="types" class="settings-tab-btn">Types de documents</button><button type="button" onclick="showSettingsTab('donnees')" data-settings-tab="donnees" class="settings-tab-btn">Données et export</button><button type="button" onclick="showSettingsTab('md')" data-settings-tab="md" class="settings-tab-btn">Médiathèque départementale</button></nav>
           <div class="max-w-3xl min-w-0">
           <div data-settings-pane="apparence" class="bg-white border border-[#E5E7EB] rounded-xl p-6">
         <h3 class="text-base font-bold text-ink mb-2">Logo</h3>
@@ -1777,6 +1777,22 @@
               <p id="retention-status" class="text-xs text-ink/60 mt-2"></p>
             </div>
           </div>
+          <!-- Médiathèque départementale non équipée de BliGO (mode « MD externe », 04/12/2026) -->
+          <div data-settings-pane="md" class="hidden bg-white border border-[#E5E7EB] rounded-xl p-6">
+            <h3 class="text-base font-bold text-ink mb-2">Médiathèque départementale (MD)</h3>
+            <p class="text-xs text-ink/80 mb-4">Si ta médiathèque reçoit des dépôts de la MD et que la MD n'utilise pas BliGO, renseigne-la ici : le menu « Dépôts MD » apparaît, avec le lien pour commander sur son portail, la réception des dépôts et les retours par la navette.</p>
+            <label class="text-xs font-semibold text-ink/80 block mb-1" for="md-nom">Nom de la MD</label>
+            <input id="md-nom" placeholder="Ex. BiblioPôle (Maine-et-Loire)" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-3">
+            <label class="text-xs font-semibold text-ink/80 block mb-1" for="md-url">Adresse du portail professionnel (pour commander)</label>
+            <input id="md-url" placeholder="https://…" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-3">
+            <label class="text-xs font-semibold text-ink/80 block mb-1" for="md-contact">Contact à la MD (facultatif)</label>
+            <input id="md-contact" placeholder="Nom, téléphone ou e-mail du référent" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-4">
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="saveMdSettings()" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold">Enregistrer</button>
+              <p id="md-save-status" class="text-sm font-semibold text-emerald-700"></p>
+            </div>
+            <p class="text-[11px] text-ink/80 mt-4">Si ta MD est elle-même sur BliGO, rien à faire ici : le prêt à deux niveaux s'active tout seul dans le réseau.</p>
+          </div>
           <div data-settings-pane="types" class="hidden bg-white border border-[#E5E7EB] rounded-xl p-6">
         <h3 class="text-base font-bold text-ink mb-2">Types de documents</h3>
         <p class="text-xs text-ink/55 mb-3 ">La liste proposée au catalogage. Les types BliGO sont communs à toutes les médiathèques ; ajoute ceux propres à la tienne (ex. « Partition », « Liseuse », « Vinyle »).</p>
@@ -1876,6 +1892,15 @@
     <button onclick="closeCoverPhoto()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 border border-mango-100 text-ink/50 hover:text-ink flex items-center justify-center text-sm font-bold z-10">✕</button>
     <input id="cover-photo-file" type="file" accept="image/*" capture="environment" class="hidden" onchange="coverPhotoChosen(event)">
 
+    <div id="cp-step-tips-objet" class="hidden">
+      <h3 class="text-lg font-bold text-ink mb-1">Photo de l'objet</h3>
+      <ul class="text-sm text-ink/80 space-y-1.5 mb-4 list-disc pl-5">
+        <li>Pose l'objet sur une table, <b>bien éclairé</b>.</li>
+        <li>Prends-le <b>en entier</b>, sans autre objet autour.</li>
+        <li>Le fond est retiré tout seul.</li>
+      </ul>
+      <button type="button" onclick="document.getElementById('cover-photo-file').click()" id="cp-take-btn-objet" class="w-full bg-brand text-white rounded-lg py-3 text-sm font-bold">Prendre la photo</button>
+    </div>
     <div id="cp-step-tips">
       <h3 class="text-lg font-bold text-ink mb-1">Photo de la couverture</h3>
       <p class="text-sm text-ink/60 mb-3">Pour une couverture nette dans l'appli :</p>
@@ -1907,9 +1932,10 @@
         <canvas id="cp-result-canvas" width="600" height="900" class="w-44 rounded-xl shadow-md"></canvas>
       </div>
       <p id="cp-warnings" class="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mb-3 hidden"></p>
-      <p class="text-xs text-ink/55 text-center mb-3">Lumière, couleurs et netteté ont été améliorées automatiquement.</p>
+      <p id="cp-preview-note" class="text-xs text-ink/55 text-center mb-3">Lumière, couleurs et netteté ont été améliorées automatiquement.</p>
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick="coverPhotoShowStep('crop')" class="border border-mango-200 text-mango-700 bg-mango-50 rounded-lg py-2.5 text-sm font-semibold">Recadrer</button>
+        <button type="button" id="cp-recrop-btn" onclick="coverPhotoShowStep('crop')" class="border border-mango-200 text-mango-700 bg-mango-50 rounded-lg py-2.5 text-sm font-semibold">Recadrer</button>
+        <button type="button" id="cp-retake-btn" onclick="document.getElementById('cover-photo-file').click()" class="hidden border border-mango-200 text-mango-700 bg-mango-50 rounded-lg py-2.5 text-sm font-semibold">Reprendre</button>
         <button type="button" id="cp-save-btn" onclick="coverPhotoSave()" class="bg-brand text-white rounded-lg py-2.5 text-sm font-bold">Enregistrer</button>
       </div>
     </div>
@@ -2583,6 +2609,7 @@
   window.showSettingsTab = function (tab) {
     document.querySelectorAll('[data-settings-pane]').forEach(el => el.classList.toggle('hidden', el.dataset.settingsPane !== tab));
     document.querySelectorAll('[data-settings-tab]').forEach(el => el.classList.toggle('is-active', el.dataset.settingsTab === tab));
+    if (tab === 'md') window.loadMdSettings?.();
     if (tab === 'donnees') { window.loadRetention?.(); window.fillStatsYears?.(); window.etatAdherents?.(); }
     if (tab === 'codesbarres') { window.loadBarcodeSettings?.(); supabase.from('communes').select('catalog_rights').eq('id', myCommuneId).maybeSingle().then(({ data }) => { if (data?.catalog_rights) document.getElementById('catalog-rights').value = data.catalog_rights; }); }
   };
@@ -7036,9 +7063,170 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   let depotsTab = null;
   let depotsSearch = '';
 
+  // ---------- Mode « MD externe » (04/12/2026) ----------
+  // La MD n'utilise pas BliGO : commande sur son portail professionnel,
+  // réception des documents (import du fichier de la MD ou scan, origine
+  // « dépôt de la médiathèque départementale »), prêt normal, puis retour
+  // par la navette (un scan = un document rendu, il sort du fonds).
+  // Voir sql/md_externe_2026-12-04.sql.
+  let mdData = null;
+  let mdTab = 'chez-nous';
+  let mdRetourLog = [];
+  const MD_STATUS = { available: ['En rayon', 'bg-emerald-50 text-emerald-700'], borrowed: ['Prêté', 'bg-mango-50 text-mango-700'], reserved: ['Mis de côté', 'bg-[#EEF2FF] text-[#3730A3]'], in_transit: ['En transit', 'bg-[#EEF2FF] text-[#3730A3]'], processing: ['En traitement', 'bg-[#F3F4F6] text-ink/80'] };
+
+  async function loadMdExterne() {
+    const body = document.getElementById('depots-body');
+    const { data, error } = await supabase.rpc('md_externe_overview');
+    if (error) { body.innerHTML = `<p class="text-sm text-red-600">Erreur : ${escapeHtml(frError(error))}</p>`; return; }
+    mdData = data;
+    const nom = data.nom || 'la médiathèque départementale';
+    document.getElementById('depots-title').textContent = data.nom ? `Dépôts de ${data.nom}` : 'Dépôts de la médiathèque départementale';
+    document.getElementById('depots-intro').textContent = `Les documents prêtés par ${nom} : commande sur son portail, réception, prêt à vos usagers et retour par la navette.`;
+    const aRendre = data.copies.filter(c => c.a_rendre).length;
+    document.getElementById('depots-navette').innerHTML = `
+      <div class="grid sm:grid-cols-3 gap-3">
+        <button type="button" onclick="mdCommander()" class="text-left bg-white border border-[#E5E7EB] hover:border-brand/40 rounded-xl p-4">
+          <p class="text-sm font-bold text-ink">🛒 Commander à la MD</p>
+          <p class="text-xs text-ink/80 mt-1">${data.url ? 'Ouvre le portail professionnel de la MD dans un nouvel onglet.' : 'Ajoute l\'adresse du portail dans Réglages › Médiathèque départementale.'}</p>
+        </button>
+        <button type="button" onclick="mdRecevoir()" class="text-left bg-white border border-[#E5E7EB] hover:border-brand/40 rounded-xl p-4">
+          <p class="text-sm font-bold text-ink">📦 Recevoir un dépôt</p>
+          <p class="text-xs text-ink/80 mt-1">Importer le fichier de la MD ou scanner les documents : ils gardent les codes-barres de la MD.</p>
+        </button>
+        <button type="button" onclick="switchMdTab('retour')" class="text-left bg-white border border-[#E5E7EB] hover:border-brand/40 rounded-xl p-4">
+          <p class="text-sm font-bold text-ink">🚐 Rendre à la MD${aRendre ? ` <span class="hub-badge" style="background:#FFF1E2;color:#8A3B06">${aRendre} à rendre</span>` : ''}</p>
+          <p class="text-xs text-ink/80 mt-1">Scanner les documents mis dans la navette : ils sortent du catalogue.</p>
+        </button>
+      </div>
+      ${data.contact ? `<p class="text-xs text-ink/80 mt-3">Contact à la MD : ${escapeHtml(data.contact)}</p>` : ''}`;
+    const tabs = [['chez-nous', `Chez nous (${data.copies.length})`], ['retour', `Retour à la MD${aRendre ? ` (${aRendre})` : ''}`]];
+    document.getElementById('depots-tabs').innerHTML = tabs.map(([k, label]) => `
+      <button onclick="switchMdTab('${k}')" class="px-3 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${k === mdTab ? 'border-brand text-ink' : 'border-transparent text-ink/80'}">${escapeHtml(label)}</button>`).join('');
+    renderMdTab();
+  }
+  window.switchMdTab = function (k) { mdTab = k; loadMdExterne(); };
+
+  window.mdCommander = function () {
+    if (mdData?.url) { window.open(mdData.url, '_blank', 'noopener'); return; }
+    switchScreen('settings'); showSettingsTab('md'); document.getElementById('md-url')?.focus();
+  };
+  window.mdRecevoir = function () {
+    switchScreen('catalogue');
+    openCatalogueView('scan');
+    setCatalogOrigin('depot_bd');
+    document.getElementById('notices-fichier')?.scrollIntoView({ block: 'center' });
+  };
+
+  function mdLigne(c, avecCase) {
+    const [st, cls] = MD_STATUS[c.status] || [c.status, 'bg-[#F3F4F6] text-ink/80'];
+    const cover = c.cover_url
+      ? `<img src="${escapeHtml(c.cover_url)}" alt="" class="w-9 h-12 rounded object-cover shrink-0">`
+      : `<div class="w-9 h-12 rounded bg-mango-50 flex items-center justify-center text-sm font-bold text-mango-700 shrink-0">${escapeHtml((c.cover_initial || c.title || '?')[0])}</div>`;
+    return `<div class="flex items-center gap-3 py-2.5 border-t border-[#F1F3F2]">
+      ${avecCase ? `<input type="checkbox" ${c.a_rendre ? 'checked' : ''} onchange="mdMarquer(${c.id}, this.checked)" aria-label="À rendre : ${escapeHtml(c.title)}" class="w-5 h-5 shrink-0" style="accent-color:#B4500A">` : ''}
+      ${cover}
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-bold text-ink truncate"><button type="button" onclick="openBookDetail(${c.book_id})" class="text-left hover:underline">${escapeHtml(c.title)}</button></p>
+        <p class="text-xs text-ink/80 truncate">${escapeHtml([c.author, c.category, c.shelf_location].filter(Boolean).join(' · '))}</p>
+        <p class="text-[11px] text-ink/80">Code MD ${escapeHtml(c.barcode || '?')} · reçu le ${frShortDate(c.depuis)}${c.status === 'borrowed' && c.due_date ? ` · retour usager le ${frShortDate(String(c.due_date).slice(0, 10))}` : ''}</p>
+      </div>
+      <span class="shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 ${cls}">${st}</span>
+      ${c.a_rendre ? '<span class="shrink-0 text-[11px] font-bold rounded-full px-2.5 py-1" style="background:#FFF1E2;color:#8A3B06">À rendre</span>' : ''}
+    </div>`;
+  }
+
+  function renderMdTab() {
+    const body = document.getElementById('depots-body');
+    const d = mdData;
+    if (mdTab === 'chez-nous') {
+      if (!d.copies.length) {
+        body.innerHTML = `<div class="bg-white border border-[#E5E7EB] rounded-xl p-6 text-center">
+          <p class="text-sm text-ink/80">Aucun document de la MD chez vous pour le moment.</p>
+          <button type="button" onclick="mdRecevoir()" class="mt-3 bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold">Recevoir un dépôt</button>
+        </div>`;
+        return;
+      }
+      body.innerHTML = `<div class="bg-white border border-[#E5E7EB] rounded-xl p-4">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <p class="text-xs text-ink/80 flex-1">Quand la MD demande des documents, coche-les « à rendre » : ils passent dans l'onglet Retour, et le comptoir prévient si un usager en rend un.</p>
+          <input id="md-filtre" type="search" oninput="mdFiltrer()" placeholder="Chercher un titre, un code" aria-label="Chercher dans les documents de la MD" class="border border-mango-100 rounded-lg px-3 py-1.5 text-sm">
+        </div>
+        <div id="md-liste">${d.copies.map(c => mdLigne(c, true)).join('')}</div>
+        ${d.rendus_90j ? `<p class="text-[11px] text-ink/80 pt-3">${d.rendus_90j} document${d.rendus_90j > 1 ? 's' : ''} rendu${d.rendus_90j > 1 ? 's' : ''} à la MD ces 3 derniers mois.</p>` : ''}
+      </div>`;
+      return;
+    }
+    const aRendre = d.copies.filter(c => c.a_rendre);
+    body.innerHTML = `<div class="bg-white border border-[#E5E7EB] rounded-xl p-4">
+      <p class="hub-bandeau hub-pickup">🚐 Retour à la MD par la navette</p>
+      <p class="text-xs text-ink/80 mb-2">Scanne chaque document au moment de le mettre dans la navette. Il sort du fonds (sans compter comme un désherbage) et du catalogue s'il n'en reste aucun exemplaire.</p>
+      <form onsubmit="event.preventDefault(); mdScanRetour();" class="flex gap-2 mb-3">
+        <input id="md-retour-input" autocomplete="off" placeholder="Code-barres de la MD (douchette ou clavier)" aria-label="Code-barres du document à rendre" class="flex-1 border border-mango-100 rounded-lg px-3 py-2 text-sm">
+        <button class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold">Rendre</button>
+      </form>
+      <div id="md-retour-log">${mdRetourLog.map(m => `<p class="text-sm font-semibold ${m.ok ? 'text-emerald-700' : 'text-[#8A3B06]'} py-1">${m.ok ? '✓' : '!'} ${escapeHtml(m.message)}</p>`).join('')}</div>
+      <p class="text-xs font-bold text-ink mt-4 mb-1">Demandés par la MD (${aRendre.length})</p>
+      ${aRendre.length ? aRendre.map(c => mdLigne(c, false)).join('') : '<p class="text-xs text-ink/80">Aucun document coché « à rendre ». Tu peux aussi scanner directement ce que la MD te demande.</p>'}
+    </div>`;
+    setTimeout(() => document.getElementById('md-retour-input')?.focus(), 50);
+  }
+
+  window.mdFiltrer = function () {
+    const q = searchNormalize(document.getElementById('md-filtre')?.value || '');
+    const list = q ? mdData.copies.filter(c => searchNormalize([c.title, c.author, c.barcode].join(' ')).includes(q)) : mdData.copies;
+    document.getElementById('md-liste').innerHTML = list.map(c => mdLigne(c, true)).join('') || '<p class="text-xs text-ink/80 py-2">Aucun document ne correspond.</p>';
+  };
+  window.mdMarquer = async function (copyId, value) {
+    const { error } = await supabase.rpc('md_marquer_a_rendre', { p_copy_ids: [copyId], p_value: value });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    const c = mdData.copies.find(x => x.id === copyId); if (c) c.a_rendre = value;
+    const n = mdData.copies.filter(x => x.a_rendre).length;
+    document.querySelectorAll('#depots-tabs button')[1].textContent = `Retour à la MD${n ? ` (${n})` : ''}`;
+  };
+  window.mdScanRetour = async function () {
+    const input = document.getElementById('md-retour-input');
+    const code = (input?.value || '').trim();
+    if (!code) return;
+    const { data, error } = await supabase.rpc('md_rendre', { p_barcode: code });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    if (data.ok) playBeep();
+    mdRetourLog.unshift({ ok: data.ok, message: data.message });
+    mdRetourLog = mdRetourLog.slice(0, 30);
+    await loadMdExterne();
+  };
+
+  // Réglages › Médiathèque départementale
+  window.loadMdSettings = async function () {
+    const { data } = await supabase.from('communes').select('md_nom, md_portail_url, md_contact').eq('id', myCommuneId).maybeSingle();
+    document.getElementById('md-nom').value = data?.md_nom || '';
+    document.getElementById('md-url').value = data?.md_portail_url || '';
+    document.getElementById('md-contact').value = data?.md_contact || '';
+    document.getElementById('md-save-status').textContent = '';
+  };
+  window.saveMdSettings = async function () {
+    const { error } = await supabase.rpc('update_commune_md', {
+      p_commune_id: myCommuneId,
+      p_nom: document.getElementById('md-nom').value,
+      p_url: document.getElementById('md-url').value,
+      p_contact: document.getElementById('md-contact').value,
+    });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    document.getElementById('md-save-status').textContent = 'Enregistré ✓';
+    initDepotsNav();
+  };
+
   async function initDepotsNav() {
     const { data, error } = await supabase.rpc('depot_overview');
-    if (error || !data?.has_bdp) return;
+    if (error) return;
+    if (!data?.has_bdp) {
+      // MD hors BliGO : menu affiché dès que la MD est renseignée (04/12/2026).
+      const { data: md } = await supabase.rpc('md_externe_overview');
+      if (md && !md.has_bdp_reseau && (md.nom || (md.copies || []).length)) {
+        document.getElementById('nav-depots-btn').classList.remove('hidden');
+        window.hideEmptyNavGroups?.();
+      }
+      return;
+    }
     depotsData = data;
     document.getElementById('nav-depots-btn').classList.remove('hidden');
     window.hideEmptyNavGroups?.();
@@ -7177,7 +7365,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
       }
     } catch (e) { /* liste affichée sans couverture */ }
     updateDepotsBadge();
-    if (!data.has_bdp) { body.innerHTML = `<p class="text-sm text-ink/50">Pas de médiathèque départementale dans ce réseau.</p>`; return; }
+    if (!data.has_bdp) { loadMdExterne(); return; }
     if (data.navette_next_date) navetteLabel = 'Navette du ' + frShortDate(data.navette_next_date);
 
     document.getElementById('depots-title').textContent = data.is_bdp ? 'Dépôts dans le réseau' : 'Documents de la médiathèque départementale';
@@ -7676,6 +7864,9 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // premier de la file (réservation prête, délai de retrait). On prévient l'agent pour
   // qu'il le mette de côté au lieu de le ranger.
   async function holdAlertForBarcode(barcode) {
+    // Document attendu par la MD hors BliGO (04/12/2026)
+    const { data: mdARendre } = await supabase.rpc('md_copie_a_rendre', { p_barcode: barcode });
+    if (mdARendre) return 'La médiathèque départementale demande ce document : ne le range pas, mets-le de côté pour la navette (Dépôts MD › Retour à la MD).';
     const { data: copy } = await supabase.from('book_copies').select('book_id, status').eq('barcode', barcode).maybeSingle();
     if (!copy || copy.status !== 'reserved') return null;
     // Depuis le 19/10/2026, le livre reste de côté sans être attribué : c'est
@@ -10679,7 +10870,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
             onchange="updateCopyBarcode(${c.id}, ${b.id}, this.value)"
             class="flex-1 min-w-0 text-xs text-ink/70 border border-transparent hover:border-mango-100 focus:border-mango-200 rounded px-1.5 py-1 outline-none">
           <select onchange="setCopySource(${c.id}, ${b.id}, this.value)" title="Provenance de l'exemplaire" class="text-[10.5px] text-ink/60 border border-mango-100 rounded-full px-1.5 py-0.5 bg-white shrink-0">
-            ${[['purchase', 'Achat'], ['donation', 'Don'], ['depot_bd', 'Dépôt BD']].map(([v, l]) => `<option value="${v}" ${(c.source || 'purchase') === v ? 'selected' : ''}>${l}</option>`).join('')}
+            ${[['purchase', 'Achat'], ['donation', 'Don'], ['depot_bd', 'Dépôt MD']].map(([v, l]) => `<option value="${v}" ${(c.source || 'purchase') === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
           <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badge.classes}">${badge.label}</span>
           ${canWithdraw ? `<button onclick="withdrawCopy(${c.id}, ${b.id})" class="text-[11px] text-red-500/70 hover:text-red-600 font-semibold shrink-0">Retirer</button>` : '<span class="w-12 shrink-0"></span>'}
@@ -11007,17 +11198,22 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // un téléphone ordinaire : conseils de prise de vue, cadrage par les 4 coins
   // (redressement de perspective), puis amélioration automatique (niveaux,
   // balance des blancs, netteté) avant l'envoi via prepare-cover.
-  const coverPhoto = { bookId: null, draftId: null, src: null, corners: null, drag: -1, touched: false };
+  const coverPhoto = { bookId: null, draftId: null, src: null, corners: null, drag: -1, touched: false, objet: false };
   const CP_MAX_SIDE = 2000;
   const SHARPNESS_MIN = 60;
 
-  window.openCoverPhoto = function (bookId) {
+  window.openCoverPhoto = function (bookId, objet) {
     coverPhoto.bookId = bookId;
     coverPhoto.draftId = null;
     coverPhoto.src = null;
+    // Matériel et instruments (04/12/2026) : fond retiré, fond commun.
+    const bk = bookId ? books.find(x => x.id === bookId) : null;
+    coverPhoto.objet = objet ?? !!(bk && (isLoanKitCategory(bk.category) || /^(instrument|mat[ée]riel)/i.test(bk.format || '')));
     // Sur ordinateur, le bouton ouvre les dossiers et non l'appareil photo.
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    document.getElementById('cp-take-btn').textContent = touch ? 'Prendre la photo' : 'Charger ta photo depuis l\'ordinateur';
+    const label = touch ? 'Prendre la photo' : 'Charger ta photo depuis l\'ordinateur';
+    document.getElementById('cp-take-btn').textContent = label;
+    document.getElementById('cp-take-btn-objet').textContent = label;
     coverPhotoShowStep('tips');
     document.getElementById('cover-photo-backdrop').classList.remove('hidden');
   };
@@ -11025,7 +11221,8 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // Même fenêtre pour un livre pas encore validé au catalogage : la photo
   // est gardée dans le brouillon et enregistrée avec la fiche.
   window.openDraftCoverPhoto = function (localId) {
-    window.openCoverPhoto(null);
+    const d = draftBooks.find(x => x.localId === localId);
+    window.openCoverPhoto(null, !!(d && isInstrumentDraft(d)));
     coverPhoto.draftId = localId;
   };
 
@@ -11042,7 +11239,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   };
 
   window.coverPhotoShowStep = function (step) {
-    for (const s of ['tips', 'crop', 'preview']) document.getElementById('cp-step-' + s).classList.toggle('hidden', s !== step);
+    for (const s of ['tips', 'crop', 'preview']) document.getElementById('cp-step-' + s).classList.toggle('hidden', s !== step || (s === 'tips' && coverPhoto.objet));
+    document.getElementById('cp-step-tips-objet').classList.toggle('hidden', !(step === 'tips' && coverPhoto.objet));
+    document.getElementById('cp-recrop-btn').classList.toggle('hidden', coverPhoto.objet);
+    document.getElementById('cp-retake-btn').classList.toggle('hidden', !coverPhoto.objet);
     if (step === 'crop') drawCoverCrop();
   };
 
@@ -11064,11 +11264,41 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     src.getContext('2d').drawImage(bitmap, 0, 0, src.width, src.height);
     coverPhoto.src = src;
     coverPhoto.touched = false;
+    if (coverPhoto.objet && await coverPhotoObjet(src)) return;
     const w = src.width, h = src.height, mx = w * 0.1, my = h * 0.1;
     coverPhoto.corners = [[mx, my], [w - mx, my], [w - mx, h - my], [mx, h - my]];
     coverPhotoShowStep('crop');
     findCoverCornersWithAI(src);
   };
+
+  // Objet (matériel, instrument) : fond retiré et fond commun, sans cadrage
+  // (04/12/2026, voir js/detourage.js). En cas d'échec, cadrage classique.
+  async function coverPhotoObjet(src) {
+    const note = document.getElementById('cp-preview-note');
+    const box = document.getElementById('cp-warnings');
+    box.classList.add('hidden');
+    const out = document.getElementById('cp-result-canvas');
+    const ctx = out.getContext('2d');
+    ctx.clearRect(0, 0, out.width, out.height);
+    coverPhotoShowStep('preview');
+    const save = document.getElementById('cp-save-btn');
+    save.disabled = true;
+    try {
+      const { detourerSurFondCommun } = await import('./js/detourage.js?v=20261204a');
+      const ok = await detourerSurFondCommun(src, ctx, t => { note.textContent = t; });
+      if (coverPhoto.src !== src) return true;
+      if (!ok) { note.textContent = 'Objet introuvable sur la photo : reprends-la, ou cadre-la à la main.'; coverPhoto.objet = false; coverPhotoShowStep('preview'); return false; }
+      note.textContent = 'Fond retiré automatiquement.';
+      return true;
+    } catch (e) {
+      console.error(e);
+      note.textContent = 'Détourage impossible pour le moment : cadre la photo à la main.';
+      coverPhoto.objet = false;
+      return false;
+    } finally {
+      save.disabled = false;
+    }
+  }
 
   // Les 4 coins placés par l'IA (02/11/2026) : elle situe seulement la
   // couverture, le redressement reste fait ici pixel pour pixel. Photo
@@ -11265,6 +11495,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     box.innerHTML = warnings.length ? warnings.join('<br>') + '<br><b>Tu peux reprendre la photo, ou enregistrer quand même.</b>' : '';
     box.classList.toggle('hidden', !warnings.length);
     enhanceCoverPhoto(img);
+    document.getElementById('cp-preview-note').textContent = 'Lumière, couleurs et netteté ont été améliorées automatiquement.';
     inner.getContext('2d').putImageData(img, 0, 0);
     coverPhoto.inner = inner;
     ctx.clearRect(0, 0, out.width, out.height);
