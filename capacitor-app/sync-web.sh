@@ -19,4 +19,10 @@ cp -R "$ROOT"css "$DEST/"
 cp -R "$ROOT"img "$DEST/"
 cp -R "$ROOT"js "$DEST/"
 
+# Pas embarqué (04/12/2026) : les visuels de démo (chargés depuis bligo.app,
+# comme toutes les couvertures) et les anciennes icônes de catégories (seules
+# celles de img/categories/v2 servent).
+rm -rf "$DEST/img/covers"
+find "$DEST/img/categories" -maxdepth 1 -type f -delete
+
 echo "www/ synchronisé depuis la racine du dépôt."
