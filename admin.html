@@ -2734,6 +2734,7 @@
     inventory: LIBRARY_BARCODE_PROFILE,
     transferSend: LIBRARY_BARCODE_PROFILE,
     transferReceive: LIBRARY_BARCODE_PROFILE,
+    navette: LIBRARY_BARCODE_PROFILE,
   };
 
   function zxingHints(mode) {
@@ -2800,7 +2801,7 @@
   // Modes où la caméra reste ouverte pour enchaîner plusieurs scans sans la
   // rouvrir (22/09/2026) : catalogage en rafale, check-in à l'entrée d'un
   // événement. Les autres modes se ferment après un seul scan.
-  const BURST_SCAN_MODES = ['book', 'checkin', 'equip', 'weed', 'inventory', 'counterBook'];
+  const BURST_SCAN_MODES = ['book', 'checkin', 'equip', 'weed', 'inventory', 'counterBook', 'navette'];
   // Scans de carte usager : plein écran sur mobile et confirmation visible
   // (coche verte + nom) avant de passer à la suite (27/11/2026).
   const CARD_SCAN_MODES = ['counterCard', 'checkin', 'pickup', 'donor'];
@@ -3040,6 +3041,15 @@
         doTransferReceive();
       },
     },
+    // Tournée de la navette (07/12/2026) : rafale, chaque document scanné
+    // est pris ou livré via navetteScanCode().
+    navette: {
+      slotId: 'navette-camera-slot',
+      toggleBtnId: 'navette-camera-btn',
+      hintId: 'navette-camera-hint',
+      defaultLabel: 'Scanner les documents',
+      hint: 'Vise le code-barres : la caméra reste ouverte pour enchaîner les documents.',
+    },
   };
 
   window.toggleCamera = async function (mode = 'book') {
@@ -3203,6 +3213,15 @@
           lastBatchCodeTime = Date.now();
           counterAddBook(code);
           scanTimeoutId = setTimeout(scanLoop, 700);
+          return;
+        }
+
+        if (scanState.mode === 'navette') {
+          lastBatchCode = code;
+          lastBatchCodeTime = Date.now();
+          playBeep();
+          navetteScanCode(code);
+          scanTimeoutId = setTimeout(scanLoop, 1200);
           return;
         }
 
@@ -6877,94 +6896,320 @@ ${documentTypeKind(d.format) === 'periodique' ? `
   // « Navette du samedi 28 novembre » si le réseau a une MD (prêt à deux niveaux).
   let navetteLabel = null;
 
-  // Vue réseau pour la MD (19/11/2026) : tous les transferts en cours entre
-  // les bibliothèques du réseau (dépôts, retours, réservations), qu'elle soit
-  // concernée ou non, + les dernières arrivées.
+  // Tournées de la navette (19/11/2026, circuits le 07/12/2026) : pour la MD,
+  // c'est elle qui transporte tout. La MD crée ses circuits (nom, jour, ordre
+  // des bibliothèques) ; n'importe quel agent de la MD ouvre « Ma tournée »,
+  // choisit le circuit, voit par arrêt ce qu'il faut récupérer et livrer,
+  // scanne chaque document (caméra en rafale ou douchette), marque l'arrêt
+  // fait et ouvre l'itinéraire. Tables : sql/navette_circuits_2026-12-07.sql.
+  const NAV_DAYS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  let navState = { communityId: null, libs: [], circuits: [], circuitId: null, editing: null, runs: [], log: [] };
+
+  function navLocalDate(dt = new Date()) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+  function navIsoWeekday(dt = new Date()) { return ((dt.getDay() + 6) % 7) + 1; }
+  // Prochain passage d'un circuit : aujourd'hui si c'est son jour.
+  function navNextLabel(weekday) {
+    if (!weekday) return 'jour à fixer';
+    const now = new Date();
+    const diff = (weekday - navIsoWeekday(now) + 7) % 7;
+    if (diff === 0) return "aujourd'hui";
+    if (diff === 1) return 'demain';
+    const d = new Date(now); d.setDate(now.getDate() + diff);
+    return NAV_DAYS[weekday] + ' ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  }
+  function navPlace(c) {
+    if (c && c.lat != null && c.lng != null) return `${c.lat},${c.lng}`;
+    return encodeURIComponent([c?.name, c?.address].filter(Boolean).join(', '));
+  }
+
   async function loadNetworkTransfers() {
     const box = document.getElementById('transfers-network');
     if (!box || !myCommuneId) return;
     const { data: me } = await supabase.from('communes').select('id, is_bdp, community_id').eq('id', myCommuneId).maybeSingle();
     if (!me?.is_bdp || !me.community_id) { box.classList.add('hidden'); return; }
-    const { data: libs } = await supabase.from('communes').select('id, name').eq('community_id', me.community_id);
-    const ids = (libs || []).map(l => l.id);
+    navState.communityId = me.community_id;
+    const [{ data: libs }, { data: circuits }, { data: stops }] = await Promise.all([
+      supabase.from('communes').select('id, name, address, lat, lng, is_bdp').eq('community_id', me.community_id),
+      supabase.from('navette_circuits').select('id, name, weekday').eq('community_id', me.community_id).order('weekday', { nullsFirst: false }).order('name'),
+      supabase.from('navette_circuit_stops').select('circuit_id, commune_id, position').order('position'),
+    ]);
+    navState.libs = libs || [];
+    navState.circuits = (circuits || []).map(c => ({ ...c, stops: (stops || []).filter(s => s.circuit_id === c.id).map(s => s.commune_id) }));
+    if (!navState.circuits.some(c => c.id === navState.circuitId)) {
+      const saved = Number(localStorage.getItem('bligo_navette_circuit'));
+      const today = navState.circuits.find(c => c.weekday === navIsoWeekday());
+      navState.circuitId = navState.circuits.some(c => c.id === saved) ? saved : (today || navState.circuits[0])?.id || null;
+    }
+    const ids = navState.libs.map(l => l.id);
     if (!ids.length) { box.classList.add('hidden'); return; }
-    const nameOf = Object.fromEntries((libs || []).map(l => [l.id, l.id === myCommuneId ? 'MD' : l.name]));
     const list = `(${ids.join(',')})`;
     const sel = 'id, kind, status, from_commune_id, to_commune_id, requested_at, sent_at, received_at, book_copies ( barcode, books ( title ) )';
-    const [{ data: current, error }, { data: recent }] = await Promise.all([
+    const [{ data: current, error }, { data: runs }] = await Promise.all([
       supabase.from('transfers').select(sel).in('status', ['requested', 'in_transit'])
         .or(`from_commune_id.in.${list},to_commune_id.in.${list}`).order('requested_at'),
-      supabase.from('transfers').select(sel).eq('status', 'received')
-        .or(`from_commune_id.in.${list},to_commune_id.in.${list}`).order('received_at', { ascending: false, nullsFirst: false }).limit(8),
+      navState.circuitId
+        ? supabase.from('navette_stop_runs').select('commune_id, done_at').eq('circuit_id', navState.circuitId).eq('run_date', navLocalDate())
+        : Promise.resolve({ data: [] }),
     ]);
     if (error) { console.error(error); box.classList.add('hidden'); return; }
+    navState.current = current || [];
+    navState.runs = runs || [];
+    renderNavette();
+    box.classList.remove('hidden');
+  }
+
+  function renderNavette() {
+    const box = document.getElementById('transfers-network');
+    const md = myCommuneId;
+    const libById = Object.fromEntries(navState.libs.map(l => [l.id, l]));
+    const nameOf = id => id === md ? 'MD' : (libById[id]?.name || '?');
     const kindLabel = k => k === 'depot' ? 'Dépôt MD' : k === 'depot_retour' ? 'Retour à la MD' : 'Réservation';
-    const statusPill = t => t.status === 'in_transit'
-      ? `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap bg-[#EEF2FF] text-[#3730A3]">En route depuis le ${frDayMonth(t.sent_at)}</span>`
-      : t.status === 'requested'
-        ? `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap bg-mango-50 text-mango-700">À envoyer · demandé le ${frDayMonth(t.requested_at)}</span>`
-        : `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 whitespace-nowrap bg-[#ECFDF5] text-[#047857]">Reçu${t.received_at ? ' le ' + frDayMonth(t.received_at) : ''}</span>`;
-    const row = t => `
-      <div class="px-4 py-2.5 border-t border-mango-50 flex flex-wrap items-center gap-2">
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold text-ink truncate">${escapeHtml(t.book_copies?.books?.title || '?')}</p>
-          <p class="text-xs text-ink/55"><strong class="text-ink/80">${escapeHtml(nameOf[t.from_commune_id] || '?')}</strong> → <strong class="text-ink/80">${escapeHtml(nameOf[t.to_commune_id] || '?')}</strong> · ${kindLabel(t.kind)} · ${escapeHtml(t.book_copies?.barcode || '')}</p>
-        </div>
-        ${statusPill(t)}
-      </div>`;
-    const cur = current || [];
-    // Tournée de la navette (19/11/2026) : c'est la MD qui transporte tout.
-    // Par arrêt : ce que le chauffeur récupère, ce qu'il livre.
-    const stops = {};
-    const stop = id => (stops[id] ||= { id, pick: [], drop: [] });
-    cur.forEach(t => {
-      if (t.status === 'requested') stop(t.from_commune_id).pick.push(t);
-      else stop(t.to_commune_id).drop.push(t);
-    });
-    const stopIds = Object.keys(stops).map(Number).sort((x, y) => (x === myCommuneId ? -1 : y === myCommuneId ? 1 : (nameOf[x] || '').localeCompare(nameOf[y] || '')));
+    const cur = navState.current || [];
+    const circuit = navState.circuits.find(c => c.id === navState.circuitId) || null;
+    const inCircuit = new Set(navState.circuits.flatMap(c => c.stops));
+    const pick = id => cur.filter(t => t.status === 'requested' && t.from_commune_id === id);
+    const drop = id => cur.filter(t => t.status === 'in_transit' && t.to_commune_id === id);
     const line = (t, other, verb) => `
       <div class="pl-3 py-1.5 flex flex-wrap items-center gap-2">
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold text-ink truncate">${escapeHtml(t.book_copies?.books?.title || '?')}</p>
-          <p class="text-xs text-ink/55">${verb} <strong class="text-ink/80">${escapeHtml(nameOf[other] || '?')}</strong> · ${kindLabel(t.kind)} · ${escapeHtml(t.book_copies?.barcode || '')}</p>
+          <p class="text-xs text-ink/55">${verb} <strong class="text-ink/80">${escapeHtml(nameOf(other))}</strong> · ${kindLabel(t.kind)} · ${escapeHtml(t.book_copies?.barcode || '')}</p>
         </div>
-        ${statusPill(t)}
+        ${t.status === 'in_transit' ? `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 bg-[#EEF2FF] text-[#3730A3]">Dans la navette</span>` : `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 bg-mango-50 text-mango-700">À prendre</span>`}
       </div>`;
-    const nPick = cur.filter(t => t.status === 'requested').length;
+    const lists = (id, pickTitle, dropTitle) => {
+      const p = pick(id), d = drop(id);
+      return `${p.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-mango-700 mt-1">${pickTitle} (${p.length})</p>${p.map(t => line(t, t.to_commune_id, 'pour')).join('')}` : ''}
+        ${d.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-[#3730A3] mt-1">${dropTitle} (${d.length})</p>${d.map(t => line(t, t.from_commune_id, 'vient de')).join('')}` : ''}
+        ${!p.length && !d.length ? '<p class="text-xs text-ink/40 pl-3 py-1">Rien à prendre ni à livrer.</p>' : ''}`;
+    };
+
+    // Choix du circuit
+    const chips = navState.circuits.map(c => `
+      <button onclick="navPickCircuit(${c.id})" class="text-xs font-semibold rounded-full px-3 py-1.5 border ${c.id === navState.circuitId ? 'bg-brand text-white border-brand' : 'bg-white text-ink border-mango-100'}">
+        ${escapeHtml(c.name)} · ${escapeHtml(navNextLabel(c.weekday))}
+      </button>`).join('');
+
+    let body = '';
+    if (navState.editing) {
+      body = renderNavetteEditor();
+    } else if (!circuit) {
+      // Pas encore de circuit : une seule tournée pour tout le réseau.
+      const stopIds = [...new Set(cur.map(t => t.status === 'requested' ? t.from_commune_id : t.to_commune_id))]
+        .sort((x, y) => (x === md ? -1 : y === md ? 1 : nameOf(x).localeCompare(nameOf(y))));
+      body = `<p class="text-xs text-ink/60 px-4 pt-3">Crée tes circuits (par exemple « Circuit Nord » le mardi) pour que chaque chauffeur voie ses arrêts dans l'ordre. En attendant, voici tout ce qui est à transporter.</p>
+        ${stopIds.length ? stopIds.map(id => `<div class="px-4 py-3 border-t border-mango-50"><p class="text-sm font-bold text-ink mb-1">${id === md ? 'Départ : MD' : 'Arrêt : ' + escapeHtml(nameOf(id))}</p>${lists(id, id === md ? 'À charger' : 'À récupérer', id === md ? 'À décharger' : 'À livrer')}</div>`).join('')
+          : '<p class="text-sm text-ink/40 text-center py-6 px-4">Rien à transporter pour le moment.</p>'}`;
+    } else {
+      const stopsIds = circuit.stops;
+      const done = Object.fromEntries(navState.runs.map(r => [r.commune_id, r.done_at]));
+      const forCircuit = new Set(stopsIds);
+      const toLoad = cur.filter(t => t.status === 'requested' && t.from_commune_id === md && forCircuit.has(t.to_commune_id));
+      const toUnload = cur.filter(t => t.status === 'in_transit' && t.to_commune_id === md && forCircuit.has(t.from_commune_id));
+      const totalPick = toLoad.length + stopsIds.reduce((n, id) => n + pick(id).length, 0);
+      const totalDrop = toUnload.length + stopsIds.reduce((n, id) => n + drop(id).length, 0);
+      const mdLib = libById[md];
+      const route = `https://www.google.com/maps/dir/?api=1&origin=${navPlace(mdLib)}&destination=${navPlace(mdLib)}${stopsIds.length ? '&waypoints=' + stopsIds.map(id => navPlace(libById[id])).join('%7C') : ''}&travelmode=driving`;
+      const nbDone = stopsIds.filter(id => done[id]).length;
+      body = `
+        <div class="px-4 py-3 border-b border-mango-100 flex flex-wrap items-center gap-2 justify-between">
+          <p class="text-sm text-ink"><strong>${escapeHtml(circuit.name)}</strong> · ${escapeHtml(circuit.weekday ? NAV_DAYS[circuit.weekday] : 'jour à fixer')} · ${stopsIds.length} arrêt${stopsIds.length > 1 ? 's' : ''} · ${nbDone}/${stopsIds.length} fait${nbDone > 1 ? 's' : ''}</p>
+          <div class="flex gap-2">
+            <a href="${route}" target="_blank" rel="noopener" class="bo-btn-sm">Itinéraire complet</a>
+            <button onclick="navEditCircuit(${circuit.id})" class="text-xs font-semibold text-mango-700 underline">Modifier le circuit</button>
+          </div>
+        </div>
+        <div class="px-4 py-3 border-b border-mango-100">
+          <div id="navette-camera-slot" class="mb-2"></div>
+          <button type="button" id="navette-camera-btn" onclick="toggleCamera('navette'); document.getElementById('navette-scan-input')?.focus();" style="touch-action: manipulation;" class="w-full bg-brand text-white rounded-lg py-3 text-sm font-bold active:scale-[0.98] transition mb-2">Scanner les documents</button>
+          <p id="navette-camera-hint" class="text-[11px] text-ink/45 text-center mb-2 h-4"></p>
+          <div class="flex gap-2">
+            <input id="navette-scan-input" type="text" autocomplete="off" placeholder="Ou code-barres à la douchette"
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); navetteScan();}"
+              class="flex-1 min-w-0 border border-mango-100 rounded-lg px-3 py-2 text-sm" style="font-size:16px">
+            <button onclick="navetteScan()" class="bo-btn-sm">Valider</button>
+          </div>
+          <p class="text-[11px] text-ink/50 mt-1.5">Un document à prendre passe « dans la navette » ; un document dans la navette est livré à sa bibliothèque.</p>
+          <div id="navette-scan-log" class="mt-2">${navState.log.slice(0, 6).map(l => `<p class="text-xs ${l.ok ? 'text-[#047857]' : 'text-[#B91C1C]'}">${escapeHtml(l.text)}</p>`).join('')}</div>
+        </div>
+        <div class="px-4 py-3 border-t border-mango-50">
+          <p class="text-sm font-bold text-ink mb-1">Départ : MD</p>
+          ${toLoad.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-mango-700 mt-1">À charger (${toLoad.length})</p>${toLoad.map(t => line(t, t.to_commune_id, 'pour')).join('')}` : '<p class="text-xs text-ink/40 pl-3 py-1">Rien à charger pour ce circuit.</p>'}
+        </div>
+        ${stopsIds.map((id, i) => {
+          const lib = libById[id];
+          const ok = done[id];
+          return `
+          <div class="px-4 py-3 border-t border-mango-50 ${ok ? 'bg-[#F0FDF4]' : ''}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <p class="text-sm font-bold text-ink">Arrêt ${i + 1} : ${escapeHtml(lib?.name || '?')}${lib?.address ? `<span class="font-normal text-xs text-ink/55"> · ${escapeHtml(lib.address)}</span>` : ''}</p>
+              <div class="flex items-center gap-2">
+                <a href="https://www.google.com/maps/dir/?api=1&destination=${navPlace(lib)}&travelmode=driving" target="_blank" rel="noopener" class="text-xs font-semibold text-mango-700 underline">Y aller</a>
+                ${ok ? `<button onclick="navStopDone(${id}, true)" class="text-[11px] font-semibold rounded-full px-2.5 py-1 bg-[#DCFCE7] text-[#047857]">Fait à ${new Date(ok).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · annuler</button>`
+                     : `<button onclick="navStopDone(${id}, false)" class="bo-btn-sm">Arrêt fait</button>`}
+              </div>
+            </div>
+            ${lists(id, 'À récupérer', 'À livrer')}
+          </div>`;
+        }).join('')}
+        <div class="px-4 py-3 border-t border-mango-50">
+          <p class="text-sm font-bold text-ink mb-1">Retour : MD</p>
+          ${toUnload.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-[#3730A3] mt-1">À décharger (${toUnload.length})</p>${toUnload.map(t => line(t, t.from_commune_id, 'vient de')).join('')}` : '<p class="text-xs text-ink/40 pl-3 py-1">Rien à décharger pour le moment.</p>'}
+        </div>
+        <p class="text-xs text-ink/55 px-4 pb-3">${totalPick} à prendre · ${totalDrop} dans la navette, à livrer</p>`;
+      // Bibliothèques du réseau sans circuit qui ont quelque chose à transporter.
+      const orphans = navState.libs.filter(l => l.id !== md && !inCircuit.has(l.id) && (pick(l.id).length || drop(l.id).length));
+      if (orphans.length) body += `<div class="px-4 py-3 border-t border-mango-100 bg-mango-50/40">
+          <p class="text-xs font-bold text-mango-700 mb-1">Sur aucun circuit (à ajouter à un circuit)</p>
+          ${orphans.map(l => `<p class="text-sm font-semibold text-ink mt-1">${escapeHtml(l.name)}</p>${lists(l.id, 'À récupérer', 'À livrer')}`).join('')}
+        </div>`;
+    }
+
+    // La caméra (élément partagé) peut être ouverte dans cette carte : on la
+    // met de côté pendant le nouvel affichage puis on la remet en place.
+    const cam = document.getElementById('camera-view');
+    const camInside = cam && box.contains(cam);
+    if (camInside) document.body.appendChild(cam);
     box.innerHTML = `
       <div class="bg-white border border-mango-100 rounded-xl shadow-sm overflow-hidden">
         <div class="px-4 py-3 bg-brand text-white flex flex-wrap items-center justify-between gap-2">
-          <p class="text-sm font-bold">Tournée de la navette${navetteLabel ? ' · ' + escapeHtml(navetteLabel) : ''}</p>
-          <p class="text-xs opacity-80">${nPick} à récupérer · ${cur.length - nPick} à livrer</p>
+          <p class="text-sm font-bold">Ma tournée · navette</p>
+          ${navState.editing ? '' : `<button onclick="navEditCircuit(null)" class="text-xs font-semibold bg-white/15 rounded-full px-3 py-1">+ Nouveau circuit</button>`}
         </div>
-        <div class="px-4 py-3 border-b border-mango-100 flex flex-wrap gap-2 items-center">
-          <input id="navette-scan-input" type="text" autocomplete="off" placeholder="Chauffeur : scanner un document récupéré ou livré"
-            onkeydown="if(event.key==='Enter'){event.preventDefault(); navetteScan();}"
-            class="flex-1 min-w-[220px] border border-mango-100 rounded-lg px-3 py-2 text-sm" style="font-size:16px">
-          <button onclick="navetteScan()" class="bo-btn-sm">Valider</button>
-        </div>
-        ${stopIds.length ? stopIds.map(id => `
-          <div class="px-4 py-3 border-t border-mango-50">
-            <p class="text-sm font-bold text-ink mb-1">${id === myCommuneId ? 'Départ : MD' : 'Arrêt : ' + escapeHtml(nameOf[id] || '?')}</p>
-            ${stops[id].pick.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-mango-700 mt-1">${id === myCommuneId ? 'À charger' : 'À récupérer'} (${stops[id].pick.length})</p>${stops[id].pick.map(t => line(t, t.to_commune_id, 'pour')).join('')}` : ''}
-            ${stops[id].drop.length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-[#3730A3] mt-1">${id === myCommuneId ? 'À décharger' : 'À livrer'} (${stops[id].drop.length})</p>${stops[id].drop.map(t => line(t, t.from_commune_id, 'vient de')).join('')}` : ''}
-          </div>`).join('') : `<p class="text-sm text-ink/40 text-center py-6 px-4">Rien à transporter pour le moment.</p>`}
-        ${(recent || []).length ? `<p class="text-[11px] font-bold uppercase tracking-wide text-ink/40 px-4 pt-3 pb-1 border-t border-mango-100">Derniers livrés</p>${recent.map(row).join('')}` : ''}
+        ${navState.circuits.length && !navState.editing ? `<div class="px-4 py-3 border-b border-mango-100 flex flex-wrap gap-2">${chips}</div>` : ''}
+        ${body}
       </div>`;
-    box.classList.remove('hidden');
+    const slot = document.getElementById('navette-camera-slot');
+    if (camInside && slot) {
+      slot.appendChild(cam);
+      const btn = document.getElementById('navette-camera-btn');
+      if (btn && scanStream) btn.textContent = 'Fermer la caméra';
+    } else if (camInside && scanStream) stopCamera();
+  }
+  window.renderNavette = renderNavette;
+  window.navState = navState;
+
+  // Éditeur de circuit : nom, jour, bibliothèques dans l'ordre de passage.
+  function renderNavetteEditor() {
+    const e = navState.editing;
+    const md = myCommuneId;
+    const owner = {};
+    navState.circuits.forEach(c => { if (c.id !== e.id) c.stops.forEach(id => { owner[id] = c.name; }); });
+    const libById = Object.fromEntries(navState.libs.map(l => [l.id, l]));
+    const others = navState.libs.filter(l => l.id !== md && !e.stops.includes(l.id))
+      .sort((a, b) => (owner[a.id] ? 1 : 0) - (owner[b.id] ? 1 : 0) || a.name.localeCompare(b.name));
+    return `
+      <div class="px-4 py-4 flex flex-col gap-3">
+        <div class="flex flex-wrap gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Nom du circuit</label>
+            <input id="nav-edit-name" value="${escapeHtml(e.name)}" oninput="navState.editing.name=this.value" placeholder="Circuit Nord" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm" style="font-size:16px">
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Jour de passage</label>
+            <select onchange="navState.editing.weekday=this.value?Number(this.value):null" class="border border-mango-100 rounded-lg px-3 py-2 text-sm">
+              <option value="">Pas de jour fixe</option>
+              ${[1, 2, 3, 4, 5, 6].map(d => `<option value="${d}" ${e.weekday === d ? 'selected' : ''}>${NAV_DAYS[d][0].toUpperCase() + NAV_DAYS[d].slice(1)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-ink/60 mb-1">Ordre de passage (départ et retour à la MD)</p>
+          ${e.stops.length ? e.stops.map((id, i) => `
+            <div class="flex items-center gap-2 py-1.5 border-b border-mango-50">
+              <span class="text-xs font-bold text-ink/40 w-6">${i + 1}</span>
+              <span class="text-sm text-ink flex-1">${escapeHtml(libById[id]?.name || '?')}</span>
+              <button onclick="navMoveStop(${i},-1)" ${i === 0 ? 'disabled' : ''} class="text-xs px-2 py-1 border border-mango-100 rounded disabled:opacity-30" aria-label="Monter">↑</button>
+              <button onclick="navMoveStop(${i},1)" ${i === e.stops.length - 1 ? 'disabled' : ''} class="text-xs px-2 py-1 border border-mango-100 rounded disabled:opacity-30" aria-label="Descendre">↓</button>
+              <button onclick="navMoveStop(${i},0)" class="text-xs px-2 py-1 font-semibold" style="color:#B91C1C">Retirer</button>
+            </div>`).join('') : '<p class="text-xs text-ink/40 py-1">Aucune bibliothèque pour le moment.</p>'}
+        </div>
+        ${others.length ? `<div class="flex gap-2">
+          <select id="nav-edit-add" class="flex-1 min-w-0 border border-mango-100 rounded-lg px-3 py-2 text-sm">
+            ${others.map(l => `<option value="${l.id}">${escapeHtml(l.name)}${owner[l.id] ? ' (déjà sur ' + escapeHtml(owner[l.id]) + ')' : ''}</option>`).join('')}
+          </select>
+          <button onclick="navAddStop()" class="bo-btn-sm">Ajouter</button>
+        </div>` : ''}
+        <div class="flex flex-wrap gap-2 justify-between">
+          <div class="flex gap-2">
+            <button onclick="navSaveCircuit()" class="bg-brand text-white rounded-lg px-4 py-2 text-sm font-semibold">Enregistrer</button>
+            <button onclick="navState.editing=null; renderNavette()" class="text-sm font-semibold text-ink/60 px-3">Annuler</button>
+          </div>
+          ${e.id ? `<button onclick="navDeleteCircuit(${e.id})" class="text-sm font-semibold" style="color:#B91C1C">Supprimer le circuit</button>` : ''}
+        </div>
+      </div>`;
   }
 
-  // Scan du chauffeur : document à récupérer → « en route » ; document en
-  // route → « livré » (arrivée enregistrée à destination).
+  window.navPickCircuit = function (id) {
+    navState.circuitId = id;
+    localStorage.setItem('bligo_navette_circuit', String(id));
+    loadNetworkTransfers();
+  };
+  window.navEditCircuit = function (id) {
+    const c = navState.circuits.find(x => x.id === id);
+    navState.editing = c ? { id: c.id, name: c.name, weekday: c.weekday, stops: [...c.stops] } : { id: null, name: '', weekday: null, stops: [] };
+    renderNavette();
+  };
+  window.navMoveStop = function (i, dir) {
+    const s = navState.editing.stops;
+    if (dir === 0) s.splice(i, 1);
+    else { const j = i + dir; [s[i], s[j]] = [s[j], s[i]]; }
+    renderNavette();
+  };
+  window.navAddStop = function () {
+    const id = Number(document.getElementById('nav-edit-add')?.value);
+    if (id) navState.editing.stops.push(id);
+    renderNavette();
+  };
+  window.navSaveCircuit = async function () {
+    const e = navState.editing;
+    if (!e.name.trim()) { alert('Donne un nom au circuit.'); return; }
+    const { data, error } = await supabase.rpc('navette_circuit_save', { p_id: e.id, p_name: e.name, p_weekday: e.weekday, p_commune_ids: e.stops });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    navState.editing = null;
+    navState.circuitId = data;
+    localStorage.setItem('bligo_navette_circuit', String(data));
+    loadNetworkTransfers();
+  };
+  window.navDeleteCircuit = async function (id) {
+    if (!(await confirmDialog('Supprimer ce circuit ? Ses bibliothèques passeront « sur aucun circuit ».'))) return;
+    const { error } = await supabase.rpc('navette_circuit_delete', { p_id: id });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    navState.editing = null;
+    navState.circuitId = null;
+    loadNetworkTransfers();
+  };
+  window.navStopDone = async function (communeId, undo) {
+    const { error } = await supabase.rpc('navette_stop_done', { p_circuit_id: navState.circuitId, p_commune_id: communeId, p_date: navLocalDate(), p_undo: undo });
+    if (error) { alert('Erreur : ' + frError(error)); return; }
+    loadNetworkTransfers();
+  };
+
+  // Scan du chauffeur : document à prendre → « dans la navette » ; document
+  // dans la navette → « livré » (arrivée enregistrée à destination).
+  async function navetteScanCode(code) {
+    code = (code || '').trim();
+    if (!code) return;
+    let res;
+    const { data: sent, error: e1 } = await supabase.rpc('transfer_send', { p_barcode: code });
+    if (!e1 && sent?.ok) res = { ok: true, title: 'Pris', text: 'Pris : ' + sent.message };
+    else {
+      const { data: got, error: e2 } = await supabase.rpc('transfer_receive', { p_barcode: code });
+      if (!e2 && got?.ok) res = { ok: true, title: 'Livré', text: 'Livré : ' + got.message };
+      else res = { ok: false, title: 'Pas dans la tournée', text: code + ' : ' + ((e1 || e2) ? frError(e1 || e2) : "ce document n'est pas à transporter.") };
+    }
+    navState.log.unshift(res);
+    showScanOk([res.title, code], { error: !res.ok, ms: 900 });
+    await loadTransfers();
+  }
   window.navetteScan = async function () {
     const input = document.getElementById('navette-scan-input');
-    const code = (input?.value || '').trim();
-    if (!code) return;
-    const { data: sent, error: e1 } = await supabase.rpc('transfer_send', { p_barcode: code });
-    if (!e1 && sent?.ok) { alert('Récupéré : ' + sent.message); input.value = ''; loadTransfers(); return; }
-    const { data: got, error: e2 } = await supabase.rpc('transfer_receive', { p_barcode: code });
-    if (!e2 && got?.ok) { alert('Livré : ' + got.message); input.value = ''; loadTransfers(); return; }
-    alert((e1 || e2) ? 'Erreur : ' + frError(e1 || e2) : "Ce document n'est pas dans la tournée.");
+    const code = input?.value || '';
+    if (input) input.value = '';
+    await navetteScanCode(code);
+    document.getElementById('navette-scan-input')?.focus();
   };
 
   async function loadTransfers() {
