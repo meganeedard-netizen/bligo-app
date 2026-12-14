@@ -4,7 +4,7 @@
 //   GET  /v1/etat                  -> le service répond
 //   POST /v1/authentification      -> { identifiant, mot_de_passe } : vérifie et renvoie l'usager
 //   GET  /v1/usagers/{identifiant} -> l'usager, sans mot de passe (carte scannée)
-//   POST /v1/mot-de-passe          -> { identifiant, mot_de_passe_actuel, nouveau_mot_de_passe }
+//   POST /v1/mot-de-passe          -> { identifiant, mot_de_passe_actuel, nouveau_mot_de_passe } : change et renvoie l'usager
 // Accès : en-tête X-API-Key (clé propre à chaque partenaire, limitée à ses
 // médiathèques, adresses IP filtrables). Déployée sans vérification JWT.
 // L'identifiant peut être le n° de carte (3 lettres + 6 chiffres, ex. CLA482615) ou l'e-mail.
@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
   const path = i >= 0 ? segs.slice(i + 1) : [];
   const ip = clientIp(req);
 
-  if (path[0] === 'etat' && req.method === 'GET') return out({ ok: true, service: 'BliGO API usagers', version: '1.0' });
+  if (path[0] === 'etat' && req.method === 'GET') return out({ ok: true, service: 'BliGO API usagers', version: '1.1' });
 
   // ----- clé d'API -----
   const key = req.headers.get('x-api-key') || '';
@@ -152,7 +152,9 @@ Deno.serve(async (req) => {
     if (upErr) { await journal(client.id, route, ident, u.user_id, 'erreur', ip); return err(500, 'erreur_interne', 'Changement impossible pour le moment.'); }
     await db.from('profiles').update({ must_change_password: false }).eq('id', u.user_id);
     await journal(client.id, route, ident, u.user_id, 'ok', ip);
-    return out({ ok: true });
+    // 14/12/2026, demande Novatice : renvoyer l'usager comme /authentification,
+    // pour éviter une 2e requête après le changement.
+    return out({ ok: true, ...usager({ ...u, must_change_password: false }) });
   }
 
   return err(404, 'route_inconnue', 'Route inconnue. Voir la documentation de l\'API BliGO.');
