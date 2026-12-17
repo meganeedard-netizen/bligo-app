@@ -842,7 +842,7 @@
           </div>
           <div class="bg-white border border-mango-100 rounded-xl shadow-sm overflow-x-auto">
             <div class="hidden sm:grid grid-cols-[1.4fr_0.8fr_0.8fr_1.1fr_1.1fr_160px] gap-2 px-4 py-2.5 bg-mango-50 text-[11px] font-bold uppercase tracking-wide text-ink/50 sm:min-w-[680px]">
-              <span>Usager</span><span>N° abonné</span><span>Pré-inscrit le</span><span>Catégorie tarifaire</span><span>Âge et domicile</span><span></span>
+              <span>Usager</span><span>N° abonné</span><span>Pré-inscrit le</span><span>Catégorie tarifaire</span><span>Âge et commune</span><span></span>
             </div>
             <div id="preregistrations-list" class="sm:min-w-[680px]"></div>
           </div>
@@ -893,23 +893,15 @@
               <option value="majeur">Majeur</option>
               <option value="gratuit">Gratuité (sans emploi)</option>
             </select>
-            <!-- Rapport Néoscrib (13/11/2026) : tranche d'âge et résidence, sans date de naissance. -->
-            <div class="grid grid-cols-2 gap-2 mb-3">
+            <!-- 17/12/2026 : âge exact + commune de domicile ; tranche Néoscrib et résidence déduites. -->
+            <div class="grid grid-cols-[90px_1fr] gap-2 mb-3">
               <div>
                 <label class="text-xs font-semibold text-ink/60 block mb-1">Âge</label>
-                <select id="add-inscrit-age" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm bg-white">
-                  <option value="" selected disabled>Choisir…</option>
-              <option value="enfant">0 à 14 ans</option>
-              <option value="adulte">15 à 64 ans</option>
-              <option value="senior">65 ans et plus</option>
-                </select>
+                <input id="add-inscrit-age" type="number" min="0" max="120" inputmode="numeric" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm bg-white">
               </div>
               <div>
-                <label class="text-xs font-semibold text-ink/60 block mb-1">Habite la commune</label>
-                <select id="add-inscrit-resident" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm bg-white">
-                  <option value="oui" selected>Oui</option>
-                  <option value="non">Non</option>
-                </select>
+                <label class="text-xs font-semibold text-ink/60 block mb-1">Commune de domicile</label>
+                <select id="add-inscrit-commune" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm bg-white"></select>
               </div>
             </div>
             <div class="space-y-1.5 mb-3 text-xs text-ink/70">
@@ -8263,6 +8255,10 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     ['add-inscrit-charte', 'add-inscrit-reglement', 'add-inscrit-parental'].forEach(id => { document.getElementById(id).checked = false; });
     toggleAddInscritParental();
     document.getElementById('add-inscrit-tariff').value = '';
+    document.getElementById('add-inscrit-age').value = '';
+    const selCommune = document.getElementById('add-inscrit-commune');
+    selCommune.innerHTML = optionsCommunes('');
+    chargerCommunesDomicile().then(() => { if (!selCommune.value) selCommune.innerHTML = optionsCommunes(''); });
     document.getElementById('add-inscrit-backdrop').classList.remove('hidden');
     document.getElementById('add-inscrit-backdrop').classList.add('flex');
   };
@@ -8279,6 +8275,8 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return new Date(b.getFullYear() + 18, b.getMonth(), b.getDate()) > n;
   }
   window.toggleAddInscritParental = function () {
+    const naissance = document.getElementById('add-inscrit-birth').value;
+    if (naissance) document.getElementById('add-inscrit-age').value = ageDepuisNaissance(naissance);
     const minor = birthDateIsMinor(document.getElementById('add-inscrit-birth').value);
     document.getElementById('add-inscrit-parental-row').classList.toggle('hidden', !minor);
   };
@@ -8293,10 +8291,13 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const password = typedPassword || (birth_date ? birth_date.split('-').reverse().join('') : '');
     const tariff_category = document.getElementById('add-inscrit-tariff').value;
 
-    const age_group = document.getElementById('add-inscrit-age').value;
-    const resident = document.getElementById('add-inscrit-resident').value === 'oui';
-    if (!full_name || !email || password.length < 8 || !tariff_category || !age_group) {
-      alert('Prénom, nom, e-mail, date de naissance (ou mot de passe de 8 caractères minimum), catégorie tarifaire et âge sont obligatoires.');
+    const ageTxt = document.getElementById('add-inscrit-age').value;
+    const age = ageTxt === '' ? null : Number(ageTxt);
+    const age_group = trancheDepuisAge(age);
+    const home_commune = document.getElementById('add-inscrit-commune').value;
+    const resident = estResident(home_commune);
+    if (!full_name || !email || password.length < 8 || !tariff_category || !age_group || !home_commune) {
+      alert('Prénom, nom, e-mail, date de naissance (ou mot de passe de 8 caractères minimum), catégorie tarifaire, âge et commune de domicile sont obligatoires.');
       return;
     }
 
@@ -8306,7 +8307,7 @@ ${documentTypeKind(d.format) === 'periodique' ? `
 
     if (error || !data?.ok) { alert('Erreur : ' + (data?.message || frError(error) || 'échec de la création')); return; }
     if (data.user_id) await supabase.rpc('update_usager_names', { p_user_id: data.user_id, p_first_name: first_name, p_last_name: last_name });
-    if (data.user_id) await supabase.rpc('set_usager_neoscrib', { p_user_id: data.user_id, p_age_group: age_group, p_resident: resident, p_collectivite: false });
+    if (data.user_id) await supabase.rpc('set_usager_neoscrib', { p_user_id: data.user_id, p_age_group: age_group, p_resident: resident, p_collectivite: false, p_age: age, p_home_commune: home_commune });
     if (data.user_id) {
       const minor = birthDateIsMinor(birth_date);
       const { error: postesErr } = await supabase.rpc('set_usager_postes', {
@@ -12015,7 +12016,63 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     await loadNonResidents();
   };
 
+  // Âge exact + commune de domicile (17/12/2026) : la liste des communes =
+  // médiathèques du réseau puis communes du département (geo.api.gouv.fr).
+  let communesDomicile = null;
+  function nomCommuneSimple(n) { return String(n || '').replace(/\s*\((démo|démonstration)\)\s*$/i, '').replace(/\u2011/g, '-').trim(); }
+  async function chargerCommunesDomicile() {
+    if (communesDomicile && communesDomicile.pour === myCommuneId) return communesDomicile;
+    let reseau = [], dep = null;
+    try {
+      const { data: moi } = await supabase.from('communes').select('id, name, community_id, code_departement').eq('id', myCommuneId).maybeSingle();
+      dep = moi?.code_departement || null;
+      if (moi?.community_id) {
+        const { data } = await supabase.from('communes').select('name, is_bdp').eq('community_id', moi.community_id);
+        reseau = (data || []).filter(c => !c.is_bdp).map(c => nomCommuneSimple(c.name));
+      } else if (moi) reseau = [nomCommuneSimple(moi.name)];
+    } catch (e) { console.error(e); }
+    let departement = [];
+    if (dep) {
+      try {
+        const r = await fetch(`https://geo.api.gouv.fr/departements/${encodeURIComponent(dep)}/communes?fields=nom`);
+        if (r.ok) departement = (await r.json()).map(c => c.nom).sort((a, b) => a.localeCompare(b, 'fr'));
+      } catch (e) { console.error(e); }
+    }
+    reseau = [...new Set(reseau)].sort((a, b) => a.localeCompare(b, 'fr'));
+    communesDomicile = { pour: myCommuneId, reseau, departement: departement.filter(n => !reseau.includes(n)), ici: '' };
+    try {
+      const { data: moi } = await supabase.from('communes').select('name').eq('id', myCommuneId).maybeSingle();
+      if (moi) communesDomicile.ici = nomCommuneSimple(moi.name);
+    } catch (e) { /* sans gravité */ }
+    return communesDomicile;
+  }
+  function optionsCommunes(selected) {
+    const c = communesDomicile || { reseau: [], departement: [] };
+    const opt = n => `<option value="${escapeHtml(n)}" ${n === selected ? 'selected' : ''}>${escapeHtml(n)}</option>`;
+    const connue = !selected || c.reseau.includes(selected) || c.departement.includes(selected);
+    return `<option value="" ${selected ? '' : 'selected'} disabled>Commune de domicile…</option>`
+      + (c.reseau.length ? `<optgroup label="Communes du réseau">${c.reseau.map(opt).join('')}</optgroup>` : '')
+      + (c.departement.length ? `<optgroup label="Autres communes du département">${c.departement.map(opt).join('')}</optgroup>` : '')
+      + (connue ? '' : opt(selected))
+      + `<option value="Hors département" ${selected === 'Hors département' ? 'selected' : ''}>Hors département</option>`;
+  }
+  function estResident(commune) { return !!commune && nomCommuneSimple(commune) === (communesDomicile?.ici || ''); }
+  function trancheDepuisAge(age) { return age == null || Number.isNaN(age) ? '' : age < 15 ? 'enfant' : age < 65 ? 'adulte' : 'senior'; }
+  function ageDepuisNaissance(d) {
+    const n = new Date(d), t = new Date();
+    let a = t.getFullYear() - n.getFullYear();
+    if (t.getMonth() < n.getMonth() || (t.getMonth() === n.getMonth() && t.getDate() < n.getDate())) a--;
+    return a;
+  }
+  function ageConnu(p) {
+    if (p.birth_date) return ageDepuisNaissance(p.birth_date);
+    const a = ageActuel(p.declared_age, p.declared_on);
+    if (a != null) return a;
+    return p.birth_year ? new Date().getFullYear() - p.birth_year : '';
+  }
+
   async function loadPreregistrations() {
+    await chargerCommunesDomicile();
     const { data, error } = await supabase
       .from('profiles')
       .select('*, communes ( name )')
@@ -12060,15 +12117,11 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           <option value="famille" ${p.tariff_category === 'famille' ? 'selected' : ''}>Famille (compte partagé)</option>
         </select>
         <span class="flex flex-col gap-1">
-          <select id="prereg-age-${p.id}" class="border border-mango-100 rounded-full pl-2 pr-6 py-1 text-[11px] font-semibold text-ink/70 bg-white">
-            <option value="" ${minorAge(p) == null ? 'selected' : ''} disabled>Âge…</option>
-            <option value="enfant" ${minorAge(p) != null && minorAge(p) <= 14 ? 'selected' : ''}>0 à 14 ans</option>
-            <option value="adulte" ${minorAge(p) != null && minorAge(p) > 14 ? 'selected' : ''}>15 à 64 ans</option>
-            <option value="senior">65 ans et plus</option>
-          </select>
-          <select id="prereg-resident-${p.id}" class="border border-mango-100 rounded-full pl-2 pr-6 py-1 text-[11px] font-semibold text-ink/70 bg-white">
-            <option value="oui" selected>Habite la commune</option>
-            <option value="non">N'habite pas la commune</option>
+          <label class="flex items-center gap-1.5 text-[11px] font-semibold text-ink/60">Âge
+            <input id="prereg-age-${p.id}" type="number" min="0" max="120" inputmode="numeric" value="${ageConnu(p)}" class="w-16 border border-mango-100 rounded-full px-2 py-1 text-[11px] font-semibold text-ink/70 bg-white"> ans
+          </label>
+          <select id="prereg-commune-${p.id}" class="border border-mango-100 rounded-full pl-2 pr-6 py-1 text-[11px] font-semibold text-ink/70 bg-white max-w-full">
+            ${optionsCommunes(p.home_commune || '')}
           </select>
         </span>
         <span class="sm:text-right">
@@ -12190,14 +12243,18 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     const tariffSelect = document.getElementById('prereg-tariff-' + id);
     const tariff_category = tariffSelect?.value;
     if (!tariff_category) { alert('Choisis la catégorie tarifaire (mineur / majeur / gratuité / famille) avant de valider.'); return; }
-    const age_group = document.getElementById('prereg-age-' + id)?.value;
-    if (!age_group) { alert("Choisis la tranche d'âge (pour le rapport annuel du ministère) avant de valider."); return; }
-    const resident = document.getElementById('prereg-resident-' + id)?.value !== 'non';
+    const ageTxt = document.getElementById('prereg-age-' + id)?.value ?? '';
+    const age = ageTxt === '' ? null : Number(ageTxt);
+    const age_group = trancheDepuisAge(age);
+    if (!age_group || age < 0 || age > 120) { alert("Indique l'âge de l'usager avant de valider."); return; }
+    const home_commune = document.getElementById('prereg-commune-' + id)?.value || '';
+    if (!home_commune) { alert('Choisis la commune de domicile avant de valider.'); return; }
+    const resident = estResident(home_commune);
     if (!await confirmDialog(`Confirmer la validation de l'inscription de ${name} ? Vérifie bien sa pièce d'identité et son justificatif de domicile (et son autorisation parentale si mineur) avant de continuer.`)) return;
 
     const { error: tariffError } = await supabase.rpc('set_tariff_category', { p_user_id: id, p_category: tariff_category });
     if (tariffError) { alert('Erreur : ' + frError(tariffError)); return; }
-    const { error: neoError } = await supabase.rpc('set_usager_neoscrib', { p_user_id: id, p_age_group: age_group, p_resident: resident, p_collectivite: false });
+    const { error: neoError } = await supabase.rpc('set_usager_neoscrib', { p_user_id: id, p_age_group: age_group, p_resident: resident, p_collectivite: false, p_age: age, p_home_commune: home_commune });
     if (neoError) { alert('Erreur : ' + frError(neoError)); return; }
 
     const { error } = await supabase.rpc('validate_registration', { p_user_id: id });
