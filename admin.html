@@ -4363,6 +4363,10 @@
     draft.meta.age_range = (draft.age_range || '').trim() || null;
     Object.assign(draft.meta, ageFieldsPayload(draft));
     draft.meta.price_cents = parsePriceCents(draft.price);
+    if (draft.printer != null) draft.meta.printer = String(draft.printer).trim() || null;
+    draft.meta.loan_duration_days_override = Number(draft.loan_days) || null;
+    draft.meta.is_new_release = draft.new_release ? true : null;
+    draft.meta.is_staff_pick = draft.staff_pick ? true : null;
     draft.meta.category = draft.category;
     draft.meta.copyCount = Math.max(1, parseInt(draft.copyCount, 10) || 1);
     draft.meta.shelfOverride = (draft.cote || '').trim() || document.getElementById('batch-shelf')?.value.trim() || null;
@@ -4902,6 +4906,29 @@ ${documentTypeKind(d.format) === 'periodique' ? `
           <label class="flex items-center gap-1.5 text-xs font-semibold text-ink/60">
             <input type="checkbox" ${d.onSiteOnly ? 'checked' : ''} onchange="updateDraftField('${d.localId}', 'onSiteOnly', this.checked)"> Consultation sur place
           </label>
+        </div>
+        <label class="text-xs font-semibold text-ink/60 block mb-1">Imprimeur</label>
+        <input id="draft-printer-${d.localId}" value="${escapeHtml(d.printer ?? d.meta?.printer ?? '')}" oninput="updateDraftField('${d.localId}', 'printer', this.value)" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">
+        <div class="grid grid-cols-3 gap-2 mb-2">
+          <div>
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Délai de prêt</label>
+            <select onchange="updateDraftField('${d.localId}', 'loan_days', this.value)" class="w-full border border-mango-100 rounded-lg px-2 py-2 text-sm bg-white">
+              <option value="" ${!d.loan_days ? 'selected' : ''}>Non précisé</option>
+              ${[1, 2, 3, 4, 5, 6].map(w => `<option value="${w * 7}" ${String(d.loan_days) === String(w * 7) ? 'selected' : ''}>${w} semaine${w > 1 ? 's' : ''}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Nouveauté</label>
+            <select onchange="updateDraftField('${d.localId}', 'new_release', this.value === 'Oui')" class="w-full border border-mango-100 rounded-lg px-2 py-2 text-sm bg-white">
+              <option ${d.new_release ? '' : 'selected'}>Non</option><option ${d.new_release ? 'selected' : ''}>Oui</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-ink/60 block mb-1">Coup de cœur</label>
+            <select onchange="updateDraftField('${d.localId}', 'staff_pick', this.value === 'Oui')" class="w-full border border-mango-100 rounded-lg px-2 py-2 text-sm bg-white">
+              <option ${d.staff_pick ? '' : 'selected'}>Non</option><option ${d.staff_pick ? 'selected' : ''}>Oui</option>
+            </select>
+          </div>
         </div>
         <label class="text-xs font-semibold text-ink/60 block mb-1">Résumé</label>
         <textarea id="draft-summary-${d.localId}" oninput="updateDraftField('${d.localId}', 'summary', this.value)" rows="3" class="w-full border border-mango-100 rounded-lg px-3 py-2 text-sm mb-2">${escapeHtml(d.summary || '')}</textarea>
@@ -8729,13 +8756,13 @@ ${documentTypeKind(d.format) === 'periodique' ? `
     return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0') || 0) : null;
   }
 
-  async function insertBook({ accessories = null, audience = null, age_rating = null, min_age = null, platform = null, players = null, play_duration = null, age_range = null, price_cents = null, title, author, category = null, summary = null, cover_url = null, isbn = null, dewey = null, publisher = null, published_date = null, page_count = null, language = null, format = null, legal_deposit = null, printer = null, binding = null, dimensions = null, illustrations = null, collection = null, series_name = null, series_number = null, contents = null, subjects = null, translator = null, illustrator = null, authorKey = null, copyCount = 1, shelfOverride = null, onSiteOnly = false, copyBarcodes = null, reloadInBackground = false }) {
+  async function insertBook({ loan_duration_days_override = null, is_new_release = null, is_staff_pick = null, accessories = null, audience = null, age_rating = null, min_age = null, platform = null, players = null, play_duration = null, age_range = null, price_cents = null, title, author, category = null, summary = null, cover_url = null, isbn = null, dewey = null, publisher = null, published_date = null, page_count = null, language = null, format = null, legal_deposit = null, printer = null, binding = null, dimensions = null, illustrations = null, collection = null, series_name = null, series_number = null, contents = null, subjects = null, translator = null, illustrator = null, authorKey = null, copyCount = 1, shelfOverride = null, onSiteOnly = false, copyBarcodes = null, reloadInBackground = false }) {
     const fromDonation = !!donorSession;
     const cote = shelfOverride || suggestCote(category, author, dewey, { format, authorKey, title });
     // Champs de fiche ajoutés le 07/10/2026 : envoyés seulement s'ils sont
     // remplis, pour que le catalogage continue de marcher même si la
     // migration add_document_types_and_dewey.sql n'est pas encore passée.
-    const extraFields = Object.fromEntries(Object.entries({ dewey, binding, dimensions, illustrations, collection, series_name, series_number, contents, subjects, price_cents, accessories, players, play_duration, age_range, audience, age_rating, min_age, platform, adult_only: (min_age || 0) >= 18 ? true : null })
+    const extraFields = Object.fromEntries(Object.entries({ loan_duration_days_override, is_new_release, is_staff_pick, dewey, binding, dimensions, illustrations, collection, series_name, series_number, contents, subjects, price_cents, accessories, players, play_duration, age_range, audience, age_rating, min_age, platform, adult_only: (min_age || 0) >= 18 ? true : null })
       .filter(([, v]) => v != null && v !== ''));
     // Couverture d'un livre scanné : mise en pleine page 2:3 et, si l'API n'a
     // rien de bon, cherchée chez l'éditeur (26/10/2026, voir prepareCover).
